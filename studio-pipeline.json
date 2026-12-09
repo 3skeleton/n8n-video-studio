@@ -1,0 +1,4891 @@
+{
+  "name": "Video Studio (submission)",
+  "active": false,
+  "nodes": [
+    {
+      "parameters": {},
+      "id": "c3894d5a-0c7e-425a-9653-000000000001",
+      "name": "Run studio manually",
+      "type": "n8n-nodes-base.manualTrigger",
+      "typeVersion": 1,
+      "position": [
+        -96,
+        -464
+      ]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "http://host.docker.internal:5688/plan",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "X-Studio-Client",
+              "value": "n8n"
+            }
+          ]
+        },
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "{\"preview\":true}",
+        "options": {
+          "batching": {
+            "batch": {
+              "batchSize": 1,
+              "batchInterval": 150
+            }
+          },
+          "timeout": 330000
+        }
+      },
+      "id": "c3894d5a-0c7e-425a-9653-000000000002",
+      "name": "Preview volume without spending",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        784,
+        -768
+      ]
+    },
+    {
+      "parameters": {
+        "rule": {
+          "interval": [
+            {
+              "field": "cronExpression",
+              "expression": "0 9 * * *"
+            }
+          ]
+        }
+      },
+      "id": "c3894d5a-0c7e-425a-9653-000000000003",
+      "name": "Test one video per app",
+      "type": "n8n-nodes-base.scheduleTrigger",
+      "typeVersion": 1.2,
+      "position": [
+        -112,
+        -208
+      ],
+      "notes": "Manual selection runs the one-per-app test. When published, the original 9 a.m. India rule follows daily production settings.",
+      "disabled": true
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "http://host.docker.internal:5688/plan",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "X-Studio-Client",
+              "value": "n8n"
+            }
+          ]
+        },
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "{}",
+        "options": {
+          "batching": {
+            "batch": {
+              "batchSize": 1,
+              "batchInterval": 150
+            }
+          },
+          "timeout": 330000
+        }
+      },
+      "id": "c3894d5a-0c7e-425a-9653-000000000004",
+      "name": "Load daily brand brief",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        224,
+        864
+      ]
+    },
+    {
+      "parameters": {
+        "fieldToSplitOut": "appKeys",
+        "include": "allOtherFields",
+        "options": {}
+      },
+      "id": "4eb7a781-16b1-5c34-a266-b49ec63ae6a4",
+      "name": "Split the app briefs",
+      "type": "n8n-nodes-base.splitOut",
+      "typeVersion": 1,
+      "position": [
+        448,
+        864
+      ]
+    },
+    {
+      "parameters": {
+        "options": {}
+      },
+      "id": "14e97ab0-75fc-5682-a223-8502f8c2bc98",
+      "name": "Research one app at a time",
+      "type": "n8n-nodes-base.splitInBatches",
+      "typeVersion": 3,
+      "position": [
+        688,
+        864
+      ]
+    },
+    {
+      "parameters": {
+        "fieldToSplitOut": "batches",
+        "include": "allOtherFields",
+        "options": {}
+      },
+      "id": "c3894d5a-0c7e-425a-9653-000000000006",
+      "name": "Split into writing batches",
+      "type": "n8n-nodes-base.splitOut",
+      "typeVersion": 1,
+      "position": [
+        944,
+        864
+      ]
+    },
+    {
+      "parameters": {
+        "options": {}
+      },
+      "id": "4ca8ade4-1496-5f51-9fe9-61ac38bb5f4b",
+      "name": "Write one batch at a time",
+      "type": "n8n-nodes-base.splitInBatches",
+      "typeVersion": 3,
+      "position": [
+        1184,
+        864
+      ]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "http://host.docker.internal:5688/scripts",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "X-Studio-Client",
+              "value": "n8n"
+            }
+          ]
+        },
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ {day:$json.day,batch:$json.batches,guideDigest:$json.guideDigest} }}",
+        "options": {
+          "timeout": 1200000
+        }
+      },
+      "id": "c3894d5a-0c7e-425a-9653-000000000007",
+      "name": "Write and save a script batch",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        1184,
+        1344
+      ]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "http://host.docker.internal:5688/sheets/prepare",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "X-Studio-Client",
+              "value": "n8n"
+            }
+          ]
+        },
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ {day:$json.day} }}",
+        "options": {}
+      },
+      "id": "4784c8be-6789-55df-8989-6d25392a12d1",
+      "name": "Prepare the complete script batch",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        1440,
+        864
+      ],
+      "executeOnce": true
+    },
+    {
+      "parameters": {
+        "url": "={{ $json.metadataUrl }}",
+        "authentication": "predefinedCredentialType",
+        "nodeCredentialType": "googleSheetsOAuth2Api",
+        "options": {}
+      },
+      "id": "d6e6f473-f195-50a9-8905-e97febfd29ba",
+      "name": "Read the script tab metadata",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        1664,
+        864
+      ]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "http://host.docker.internal:5688/sheets/batch",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "X-Studio-Client",
+              "value": "n8n"
+            }
+          ]
+        },
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ {day:$('Prepare the complete script batch').first().json.day,metadata:$json} }}",
+        "options": {}
+      },
+      "id": "4f8f4650-1fa3-5c7e-90e5-18fd18386de8",
+      "name": "Prepare the Google Sheets write",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        1888,
+        864
+      ]
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "4b85bde2-75db-50bc-b826-fe3483bbd1cc",
+              "leftValue": "={{ $json.needsWrite }}",
+              "rightValue": "",
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "id": "e9ed7725-0d8a-5890-b4d4-c2c6e0f96442",
+      "name": "Do the app tabs need scripts?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        2096,
+        864
+      ]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "={{ $json.writeUrl }}",
+        "authentication": "predefinedCredentialType",
+        "nodeCredentialType": "googleSheetsOAuth2Api",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ $json.body }}",
+        "options": {}
+      },
+      "id": "b33446e3-5e74-58f5-8d2b-b7df03186747",
+      "name": "Save all scripts to Google Sheets",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        2336,
+        688
+      ]
+    },
+    {
+      "parameters": {
+        "url": "={{ $('Prepare the Google Sheets write').first().json.readUrl }}",
+        "authentication": "predefinedCredentialType",
+        "nodeCredentialType": "googleSheetsOAuth2Api",
+        "options": {}
+      },
+      "id": "1b053ae8-42c1-50f8-93d0-1b74924fd0a0",
+      "name": "Read back the daily scripts",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        2560,
+        864
+      ]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "http://host.docker.internal:5688/sheets/confirm",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "X-Studio-Client",
+              "value": "n8n"
+            }
+          ]
+        },
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ {day:$('Prepare the complete script batch').first().json.day,readback:$json} }}",
+        "options": {}
+      },
+      "id": "d7e6edd7-f787-5a00-8b3f-2a0784deb4d6",
+      "name": "Verify batch and release video queue",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        2784,
+        864
+      ]
+    },
+    {
+      "parameters": {
+        "url": "https://www.googleapis.com/drive/v3/about?fields=user(emailAddress)",
+        "authentication": "predefinedCredentialType",
+        "nodeCredentialType": "googleSheetsOAuth2Api",
+        "options": {}
+      },
+      "id": "c9cfe61f-d713-5f56-bc2b-9dc196f40be7",
+      "name": "Read the Google account",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        752,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "http://host.docker.internal:5688/google/account",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "X-Studio-Client",
+              "value": "n8n"
+            }
+          ]
+        },
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ $json }}",
+        "options": {}
+      },
+      "id": "562dfa5f-1b68-5aa5-988c-32abf5c645ae",
+      "name": "Verify the selected Google account",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        976,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "url": "={{ 'https://www.googleapis.com/drive/v3/files/' + $json.spreadsheetId + '?supportsAllDrives=true&fields=id,mimeType,trashed,capabilities(canEdit),webViewLink' }}",
+        "authentication": "predefinedCredentialType",
+        "nodeCredentialType": "googleSheetsOAuth2Api",
+        "options": {}
+      },
+      "id": "6d8039e7-8183-5489-8db9-1b0d45cb9f36",
+      "name": "Check access to the script sheet",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        1184,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "jsCode": "if ($json.id !== $('Verify the selected Google account').first().json.spreadsheetId || $json.trashed || $json.mimeType !== 'application/vnd.google-apps.spreadsheet' || !$json.capabilities?.canEdit) throw new Error('The selected Gmail account needs Editor access to the script sheet.');\nreturn $input.all();"
+      },
+      "id": "7ea32861-2829-5943-b131-ba2a9f190435",
+      "name": "Verify Google Sheets edit access",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1408,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "url": "={{ $('Verify the selected Google account').first().json.metadataUrl }}",
+        "authentication": "predefinedCredentialType",
+        "nodeCredentialType": "googleSheetsOAuth2Api",
+        "options": {}
+      },
+      "id": "ab681065-b921-5715-9456-a75a291e6cdd",
+      "name": "Read the app tab layout",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        1632,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "http://host.docker.internal:5688/sheets/setup",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "X-Studio-Client",
+              "value": "n8n"
+            }
+          ]
+        },
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ {metadata:$json} }}",
+        "options": {}
+      },
+      "id": "78ea97eb-6a5e-515d-b1f5-dde472447baf",
+      "name": "Plan active app tabs",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        1856,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "4b85bde2-75db-50bc-b826-fe3483bbd1cc",
+              "leftValue": "={{ $json.needsWrite }}",
+              "rightValue": "",
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "id": "d95fdbc3-1b24-5135-a81f-cd8286252111",
+      "name": "Are any app tabs missing?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        2064,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "={{ $json.writeUrl }}",
+        "authentication": "predefinedCredentialType",
+        "nodeCredentialType": "googleSheetsOAuth2Api",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ $json.body }}",
+        "options": {}
+      },
+      "id": "78fcb07d-fe80-597d-93d0-29289cdaec9b",
+      "name": "Create the missing app tabs",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        2288,
+        -160
+      ]
+    },
+    {
+      "parameters": {
+        "url": "={{ $('Plan active app tabs').first().json.readUrl }}",
+        "authentication": "predefinedCredentialType",
+        "nodeCredentialType": "googleSheetsOAuth2Api",
+        "options": {}
+      },
+      "id": "e3eda78c-c595-5bc3-a77c-f0d179ac071e",
+      "name": "Read all app headers",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        2512,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "http://host.docker.internal:5688/sheets/setup",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "X-Studio-Client",
+              "value": "n8n"
+            }
+          ]
+        },
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ {readback:$json} }}",
+        "options": {}
+      },
+      "id": "379d6da7-c27a-5cb9-a458-fbcbc95652fe",
+      "name": "Verify active app tabs",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        2736,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "url": "={{ 'https://www.googleapis.com/drive/v3/files/generateIds?space=drive&count='+$('Verify the selected Google account').first().json.driveIdCount }}",
+        "authentication": "predefinedCredentialType",
+        "nodeCredentialType": "googleSheetsOAuth2Api",
+        "options": {}
+      },
+      "id": "0899be58-3ecc-55b2-a6d3-9583a13d8eb1",
+      "name": "Reserve Google Drive IDs",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        2736,
+        368
+      ]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "http://host.docker.internal:5688/drive/plan",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "X-Studio-Client",
+              "value": "n8n"
+            }
+          ]
+        },
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ {identity:$('Read the Google account').first().json,ids:$json.ids} }}",
+        "options": {}
+      },
+      "id": "b3fccb34-d9b0-521c-bf31-0884043d9b6f",
+      "name": "Plan Google Drive folders and files",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        2496,
+        368
+      ]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "https://www.googleapis.com/drive/v3/files?fields=id",
+        "authentication": "predefinedCredentialType",
+        "nodeCredentialType": "googleSheetsOAuth2Api",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ $('Plan Google Drive folders and files').first().json.root }}",
+        "options": {
+          "response": {
+            "response": {
+              "fullResponse": true,
+              "neverError": true,
+              "responseFormat": "json"
+            }
+          }
+        }
+      },
+      "id": "3c4eebb1-67b7-5cd4-9ff4-b636073c7c7b",
+      "name": "Create or reuse Studio Videos folder",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        2272,
+        368
+      ]
+    },
+    {
+      "parameters": {
+        "jsCode": "if (![200,201,409].includes($json.statusCode)) throw new Error('Google Drive could not create the Studio Videos folder (HTTP ' + $json.statusCode + ').');\nreturn $input.all();"
+      },
+      "id": "dede940c-21e0-56b5-b83f-7fb41d221f8f",
+      "name": "Check Studio Videos folder response",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        2048,
+        368
+      ]
+    },
+    {
+      "parameters": {
+        "url": "={{ 'https://www.googleapis.com/drive/v3/files/' + $('Plan Google Drive folders and files').first().json.root.id + '?fields=id,name,mimeType,parents,trashed,size,md5Checksum,webViewLink' }}",
+        "authentication": "predefinedCredentialType",
+        "nodeCredentialType": "googleSheetsOAuth2Api",
+        "options": {}
+      },
+      "id": "ebe6144a-0f27-5102-878b-1a593f072c1c",
+      "name": "Read Studio Videos folder from Drive",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        1808,
+        368
+      ]
+    },
+    {
+      "parameters": {
+        "jsCode": "const expected = $('Plan Google Drive folders and files').first().json.root;\nif ($json.trashed !== false || $json.id !== expected.id || $json.mimeType !== expected.mimeType || (expected.parents && !$json.parents?.includes(expected.parents[0]))) throw new Error('Drive returned the wrong Studio Videos folder or location.');\nreturn $input.all();"
+      },
+      "id": "c117422e-6ae6-5564-b757-3b2b24999bd6",
+      "name": "Verify Studio Videos folder",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1584,
+        368
+      ]
+    },
+    {
+      "parameters": {
+        "jsCode": "return $('Plan Google Drive folders and files').first().json.appFolders.map(folder => ({json:folder}));"
+      },
+      "id": "e325f11c-e479-5659-88fe-bc3e2259f3d5",
+      "name": "List app folders",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1344,
+        368
+      ]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "https://www.googleapis.com/drive/v3/files?fields=id",
+        "authentication": "predefinedCredentialType",
+        "nodeCredentialType": "googleSheetsOAuth2Api",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ $json }}",
+        "options": {
+          "response": {
+            "response": {
+              "fullResponse": true,
+              "neverError": true,
+              "responseFormat": "json"
+            }
+          }
+        }
+      },
+      "id": "28711b51-5300-5ffd-893b-32be923f77d2",
+      "name": "Create or reuse app folders",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        1120,
+        368
+      ]
+    },
+    {
+      "parameters": {
+        "jsCode": "const items=$input.all();\nfor (const item of items) { if (![200,201,409].includes(item.json.statusCode)) throw new Error('Google Drive could not create an app folder (HTTP ' + item.json.statusCode + ').'); }\nreturn items;"
+      },
+      "id": "88c85424-f5dd-5d36-bd21-13479f73fbd6",
+      "name": "Check each folder response",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        896,
+        368
+      ]
+    },
+    {
+      "parameters": {
+        "url": "={{ 'https://www.googleapis.com/drive/v3/files/' + $('List app folders').all()[$itemIndex].json.id + '?fields=id,name,parents,mimeType,trashed,webViewLink' }}",
+        "authentication": "predefinedCredentialType",
+        "nodeCredentialType": "googleSheetsOAuth2Api",
+        "options": {}
+      },
+      "id": "552957ee-508a-58b1-b840-911b31386575",
+      "name": "Read each app folder",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        656,
+        368
+      ]
+    },
+    {
+      "parameters": {
+        "jsCode": "const expected=$('List app folders').all().map(i=>i.json);\nconst actual=$input.all().map(i=>i.json);\nconst root=$('Verify Studio Videos folder').first().json;\nconst folders={};\nfor (const e of expected) {\n  const f=actual.find(x=>x.id===e.id);\n  if (!f || f.trashed || f.name!==e.name || f.mimeType!==e.mimeType || !f.parents?.includes(root.id) || !f.webViewLink) throw new Error('Drive could not verify the folder for '+e.name);\n  folders[e.name]=f.webViewLink;\n}\nreturn [{json:{account:$('Verify the selected Google account').first().json.account,scriptSheet:$('Check access to the script sheet').first().json.webViewLink,appTabs:$('Verify active app tabs').first().json.verifiedApps,videoFolder:root.webViewLink,appFolders:folders}}];"
+      },
+      "id": "cf897eb7-855d-5898-837c-bf385896435d",
+      "name": "Show the connected account and folder",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        432,
+        368
+      ]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "http://host.docker.internal:5688/competitors/metadata",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "X-Studio-Client",
+              "value": "n8n"
+            }
+          ]
+        },
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ {day:$json.day,app:$json.app ?? $json.appKeys ?? ($json.day ? '' : 'mixmatch'),metadataOnly:$json.metadataOnly === true || !($json.app || $json.appKeys || $json.day)} }}",
+        "options": {
+          "timeout": 1200000
+        }
+      },
+      "name": "Collect competitor metadata and ad references",
+      "id": "4c6910ad-ca1c-566d-b27c-ce595450305e",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        -304,
+        1280
+      ]
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "full-analysis",
+              "leftValue": "={{ $json.metadataOnly }}",
+              "rightValue": "",
+              "operator": {
+                "type": "boolean",
+                "operation": "false",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "name": "Run competitive ad analysis?",
+      "id": "0b447886-d923-58bc-96ee-a6886fd06e22",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        -64,
+        1280
+      ]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "http://host.docker.internal:5688/research",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "X-Studio-Client",
+              "value": "n8n"
+            }
+          ]
+        },
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ {day:$json.day,app:$json.app} }}",
+        "options": {
+          "timeout": 1200000
+        }
+      },
+      "name": "Competitive Ads Extractor",
+      "id": "c3391594-eb54-5ec1-af8c-e32f8f53877e",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        176,
+        1152
+      ]
+    },
+    {
+      "parameters": {},
+      "name": "Show public competitor metadata",
+      "id": "f3a7a0e5-06dd-53b4-9fc5-b83de8ad2757",
+      "type": "n8n-nodes-base.noOp",
+      "typeVersion": 1,
+      "position": [
+        176,
+        1472
+      ]
+    },
+    {
+      "parameters": {
+        "rule": {
+          "interval": [
+            {
+              "field": "minutes",
+              "minutesInterval": 1
+            }
+          ]
+        }
+      },
+      "id": "aa86fae4-bfa7-5e81-947e-e07c680ab5f9",
+      "name": "Generate 100 videos",
+      "type": "n8n-nodes-base.scheduleTrigger",
+      "typeVersion": 1.2,
+      "position": [
+        -112,
+        -928
+      ],
+      "notes": "Manual selection starts the scoped daily 100. When published, this original minute timer services the ordinary queue.",
+      "disabled": true
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "={{ $('Start or resume 100 videos').isExecuted ? 'http://host.docker.internal:5688/full/claim' : ($('Start one video per app').isExecuted ? 'http://host.docker.internal:5688/test/claim' : (\"http://host.docker.internal:5688/claim\")) }}",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "X-Studio-Client",
+              "value": "n8n"
+            }
+          ]
+        },
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ $('Start or resume 100 videos').isExecuted ? {day:$('Start or resume 100 videos').first().json.day} : ($('Start one video per app').isExecuted ? {day:$('Start one video per app').first().json.day} : ({})) }}",
+        "options": {
+          "batching": {
+            "batch": {
+              "batchSize": 1,
+              "batchInterval": 150
+            }
+          },
+          "timeout": 330000
+        }
+      },
+      "id": "b2ddcef6-148e-5883-b5a3-2be59b1fa03c",
+      "name": "Claim one production task",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        3088,
+        1056
+      ]
+    },
+    {
+      "parameters": {
+        "mode": "expression",
+        "numberOutputs": 6,
+        "output": "={{ ['submit','poll','render','idle','upload','cost'].indexOf($json.action) }}"
+      },
+      "id": "f5dc8b88-de93-590e-ac07-381fa2c648a0",
+      "name": "Which stage is ready?",
+      "type": "n8n-nodes-base.switch",
+      "typeVersion": 3.2,
+      "position": [
+        3328,
+        1056
+      ]
+    },
+    {
+      "parameters": {
+        "endpointUrl": "https://mcp.higgsfield.ai/mcp",
+        "authentication": "mcpOAuth2Api",
+        "tool": {
+          "__rl": true,
+          "mode": "id",
+          "value": "generate_video"
+        },
+        "inputMode": "json",
+        "jsonInput": "={{ $json.args }}",
+        "options": {
+          "timeout": 90000
+        }
+      },
+      "id": "70db235c-bcbe-5399-ae10-b1309ee8fa2d",
+      "name": "Higgsfield · Gemini Omni Flash 1.2",
+      "type": "@n8n/n8n-nodes-langchain.mcpClient",
+      "typeVersion": 1.1,
+      "position": [
+        4352,
+        576
+      ]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "http://host.docker.internal:5688/submitted",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "X-Studio-Client",
+              "value": "n8n"
+            }
+          ]
+        },
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ {clip: $('Claim one production task').item.json.clip, result: $json} }}",
+        "options": {
+          "batching": {
+            "batch": {
+              "batchSize": 1,
+              "batchInterval": 150
+            }
+          },
+          "timeout": 330000
+        }
+      },
+      "id": "dd055496-1a46-57d9-baaa-4aec3c20b93a",
+      "name": "Save the Higgsfield job ID",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        4608,
+        576
+      ]
+    },
+    {
+      "parameters": {
+        "endpointUrl": "https://mcp.higgsfield.ai/mcp",
+        "authentication": "mcpOAuth2Api",
+        "tool": {
+          "__rl": true,
+          "mode": "id",
+          "value": "jobs_wait"
+        },
+        "inputMode": "json",
+        "jsonInput": "={{ $json.args }}",
+        "options": {
+          "timeout": 90000
+        }
+      },
+      "id": "0416b28d-c51c-54ee-a484-b0150909df08",
+      "name": "Check Higgsfield clip status",
+      "type": "@n8n/n8n-nodes-langchain.mcpClient",
+      "typeVersion": 1.1,
+      "position": [
+        3584,
+        816
+      ]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "http://host.docker.internal:5688/polled",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "X-Studio-Client",
+              "value": "n8n"
+            }
+          ]
+        },
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ {clip: $('Claim one production task').item.json.clip, result: $json} }}",
+        "options": {
+          "batching": {
+            "batch": {
+              "batchSize": 1,
+              "batchInterval": 150
+            }
+          },
+          "timeout": 330000
+        }
+      },
+      "id": "555c83ef-eef2-596b-8b7b-f9337658b270",
+      "name": "Save the completed scene",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        3840,
+        816
+      ]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "http://host.docker.internal:5688/render",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "X-Studio-Client",
+              "value": "n8n"
+            }
+          ]
+        },
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ {script: $json.script} }}",
+        "options": {
+          "batching": {
+            "batch": {
+              "batchSize": 1,
+              "batchInterval": 150
+            }
+          },
+          "timeout": 1200000
+        }
+      },
+      "id": "22e01ada-f9c3-56ac-9419-91e4afda0d3c",
+      "name": "Edit in HeyGen HyperFrames and export MP4",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        3584,
+        1040
+      ]
+    },
+    {
+      "parameters": {},
+      "id": "c1ec9642-06c4-5f92-98a7-31ca83c61d33",
+      "name": "Queue is empty",
+      "type": "n8n-nodes-base.noOp",
+      "typeVersion": 1,
+      "position": [
+        3584,
+        1264
+      ]
+    },
+    {
+      "parameters": {
+        "url": "https://www.googleapis.com/drive/v3/about?fields=user(emailAddress)",
+        "authentication": "predefinedCredentialType",
+        "nodeCredentialType": "googleSheetsOAuth2Api",
+        "options": {}
+      },
+      "id": "a178b208-2d9e-5ac8-b3d7-53dcff48b511",
+      "name": "Delivery · Read the Google account",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        3488,
+        1584
+      ]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "http://host.docker.internal:5688/google/account",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "X-Studio-Client",
+              "value": "n8n"
+            }
+          ]
+        },
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ $json }}",
+        "options": {}
+      },
+      "id": "07f0edae-e50e-5ee0-a772-4a177d969889",
+      "name": "Delivery · Verify the selected Google account",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        3248,
+        1584
+      ]
+    },
+    {
+      "parameters": {
+        "url": "https://www.googleapis.com/drive/v3/files/generateIds?space=drive&count=4",
+        "authentication": "predefinedCredentialType",
+        "nodeCredentialType": "googleSheetsOAuth2Api",
+        "options": {}
+      },
+      "id": "0e8b2fb3-2238-518a-89c9-93eef3eeb769",
+      "name": "Delivery · Reserve Google Drive IDs",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        3024,
+        1584
+      ]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "http://host.docker.internal:5688/drive/plan",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "X-Studio-Client",
+              "value": "n8n"
+            }
+          ]
+        },
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ {identity:$('Delivery · Read the Google account').item.json,ids:$json.ids,script:$('Claim one production task').item.json.script} }}",
+        "options": {}
+      },
+      "id": "987eeff2-45c5-5e8e-b465-2add15314a98",
+      "name": "Delivery · Plan Google Drive folders and files",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        2784,
+        1584
+      ]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "https://www.googleapis.com/drive/v3/files?fields=id",
+        "authentication": "predefinedCredentialType",
+        "nodeCredentialType": "googleSheetsOAuth2Api",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ $('Delivery · Plan Google Drive folders and files').item.json.root }}",
+        "options": {
+          "response": {
+            "response": {
+              "fullResponse": true,
+              "neverError": true,
+              "responseFormat": "json"
+            }
+          }
+        }
+      },
+      "id": "6d9dec7a-e980-5512-973a-f6d6c96d80cb",
+      "name": "Delivery · Create or reuse Studio Videos folder",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        2560,
+        1584
+      ]
+    },
+    {
+      "parameters": {
+        "jsCode": "if (![200,201,409].includes($json.statusCode)) throw new Error('Google Drive could not create the Studio Videos folder (HTTP ' + $json.statusCode + ').');\nreturn $input.all();"
+      },
+      "id": "e0c48abb-6883-5b02-bfb6-1088cb0542e2",
+      "name": "Delivery · Check Studio Videos folder response",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        2336,
+        1584
+      ]
+    },
+    {
+      "parameters": {
+        "url": "={{ 'https://www.googleapis.com/drive/v3/files/' + $('Delivery · Plan Google Drive folders and files').item.json.root.id + '?fields=id,name,mimeType,parents,trashed,size,md5Checksum,webViewLink' }}",
+        "authentication": "predefinedCredentialType",
+        "nodeCredentialType": "googleSheetsOAuth2Api",
+        "options": {}
+      },
+      "id": "d917bce7-f919-527c-b266-b16390a64d32",
+      "name": "Delivery · Read Studio Videos folder from Drive",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        2096,
+        1584
+      ]
+    },
+    {
+      "parameters": {
+        "jsCode": "const expected = $('Delivery · Plan Google Drive folders and files').item.json.root;\nif ($json.trashed !== false || $json.id !== expected.id || $json.mimeType !== expected.mimeType || (expected.parents && !$json.parents?.includes(expected.parents[0]))) throw new Error('Drive returned the wrong Studio Videos folder or location.');\nreturn $input.all();"
+      },
+      "id": "2173af8c-b78a-5ad6-9015-e18775005a7d",
+      "name": "Delivery · Verify Studio Videos folder",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1872,
+        1584
+      ]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "https://www.googleapis.com/drive/v3/files?fields=id",
+        "authentication": "predefinedCredentialType",
+        "nodeCredentialType": "googleSheetsOAuth2Api",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ $('Delivery · Plan Google Drive folders and files').item.json.appFolder }}",
+        "options": {
+          "response": {
+            "response": {
+              "fullResponse": true,
+              "neverError": true,
+              "responseFormat": "json"
+            }
+          }
+        }
+      },
+      "id": "76ddb5ed-6043-5875-9fb5-21643f33509a",
+      "name": "Create or reuse app folder",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        1648,
+        1584
+      ]
+    },
+    {
+      "parameters": {
+        "jsCode": "if (![200,201,409].includes($json.statusCode)) throw new Error('Google Drive could not create the app folder (HTTP ' + $json.statusCode + ').');\nreturn $input.all();"
+      },
+      "id": "1a48e47c-8db8-5eab-aa21-8d8e6f87f419",
+      "name": "Check app folder response",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1408,
+        1584
+      ]
+    },
+    {
+      "parameters": {
+        "url": "={{ 'https://www.googleapis.com/drive/v3/files/' + $('Delivery · Plan Google Drive folders and files').item.json.appFolder.id + '?fields=id,name,mimeType,parents,trashed,size,md5Checksum,webViewLink' }}",
+        "authentication": "predefinedCredentialType",
+        "nodeCredentialType": "googleSheetsOAuth2Api",
+        "options": {}
+      },
+      "id": "dad42a47-897d-5c6c-9d4b-c5f5900f12bb",
+      "name": "Read app folder from Drive",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        1184,
+        1584
+      ]
+    },
+    {
+      "parameters": {
+        "jsCode": "const expected = $('Delivery · Plan Google Drive folders and files').item.json.appFolder;\nif ($json.trashed !== false || $json.id !== expected.id || $json.mimeType !== expected.mimeType || (expected.parents && !$json.parents?.includes(expected.parents[0]))) throw new Error('Drive returned the wrong app folder or location.');\nreturn $input.all();"
+      },
+      "id": "cc6b73f1-8373-5cb2-a451-556d31eff07b",
+      "name": "Verify app folder",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        944,
+        1584
+      ]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "https://www.googleapis.com/drive/v3/files?fields=id",
+        "authentication": "predefinedCredentialType",
+        "nodeCredentialType": "googleSheetsOAuth2Api",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ $('Delivery · Plan Google Drive folders and files').item.json.dayFolder }}",
+        "options": {
+          "response": {
+            "response": {
+              "fullResponse": true,
+              "neverError": true,
+              "responseFormat": "json"
+            }
+          }
+        }
+      },
+      "id": "c4a639de-4adb-5e35-af43-50aff90baf00",
+      "name": "Create or reuse dated folder",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        944,
+        1904
+      ]
+    },
+    {
+      "parameters": {
+        "jsCode": "if (![200,201,409].includes($json.statusCode)) throw new Error('Google Drive could not create the dated folder (HTTP ' + $json.statusCode + ').');\nreturn $input.all();"
+      },
+      "id": "43311929-800a-5151-8f16-fbe760c26941",
+      "name": "Check dated folder response",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1184,
+        1904
+      ]
+    },
+    {
+      "parameters": {
+        "url": "={{ 'https://www.googleapis.com/drive/v3/files/' + $('Delivery · Plan Google Drive folders and files').item.json.dayFolder.id + '?fields=id,name,mimeType,parents,trashed,size,md5Checksum,webViewLink' }}",
+        "authentication": "predefinedCredentialType",
+        "nodeCredentialType": "googleSheetsOAuth2Api",
+        "options": {}
+      },
+      "id": "f3f8bf7c-99f5-56c7-9f37-04300ed1b7bb",
+      "name": "Read dated folder from Drive",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        1408,
+        1904
+      ]
+    },
+    {
+      "parameters": {
+        "jsCode": "const expected = $('Delivery · Plan Google Drive folders and files').item.json.dayFolder;\nif ($json.trashed !== false || $json.id !== expected.id || $json.mimeType !== expected.mimeType || (expected.parents && !$json.parents?.includes(expected.parents[0]))) throw new Error('Drive returned the wrong dated folder or location.');\nreturn $input.all();"
+      },
+      "id": "735c3727-9d7f-594b-a76c-d0ee99b031ef",
+      "name": "Verify dated folder",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1648,
+        1904
+      ]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "https://www.googleapis.com/drive/v3/files?fields=id",
+        "authentication": "predefinedCredentialType",
+        "nodeCredentialType": "googleSheetsOAuth2Api",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ $('Delivery · Plan Google Drive folders and files').item.json.file }}",
+        "options": {
+          "response": {
+            "response": {
+              "fullResponse": true,
+              "neverError": true,
+              "responseFormat": "json"
+            }
+          }
+        }
+      },
+      "id": "6616267a-b286-5501-b722-10bc154dfb20",
+      "name": "Create or reuse video file",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        1872,
+        1904
+      ]
+    },
+    {
+      "parameters": {
+        "jsCode": "if (![200,201,409].includes($json.statusCode)) throw new Error('Google Drive could not create the video file (HTTP ' + $json.statusCode + ').');\nreturn $input.all();"
+      },
+      "id": "ccf57a5d-cb2d-5705-85ff-d59bfb0b03ff",
+      "name": "Check video file response",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        2096,
+        1904
+      ]
+    },
+    {
+      "parameters": {
+        "url": "={{ 'https://www.googleapis.com/drive/v3/files/' + $('Delivery · Plan Google Drive folders and files').item.json.file.id + '?fields=id,name,mimeType,parents,trashed,size,md5Checksum,webViewLink' }}",
+        "authentication": "predefinedCredentialType",
+        "nodeCredentialType": "googleSheetsOAuth2Api",
+        "options": {}
+      },
+      "id": "e119d9f7-177e-51cb-bc46-db890da9a671",
+      "name": "Read video file from Drive",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        2336,
+        1904
+      ]
+    },
+    {
+      "parameters": {
+        "jsCode": "const expected = $('Delivery · Plan Google Drive folders and files').item.json.file;\nif ($json.trashed !== false || $json.id !== expected.id || $json.mimeType !== expected.mimeType || (expected.parents && !$json.parents?.includes(expected.parents[0]))) throw new Error('Drive returned the wrong video file or location.');\nreturn $input.all();"
+      },
+      "id": "1599755a-543e-51d2-bc07-d42082cb75c6",
+      "name": "Verify video file",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        2560,
+        1904
+      ]
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "503c5ebe-3082-52e3-815c-069c540f3ce2",
+              "leftValue": "={{ $json.md5Checksum === $('Delivery · Plan Google Drive folders and files').item.json.md5 && $json.size === $('Delivery · Plan Google Drive folders and files').item.json.size }}",
+              "rightValue": "",
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "id": "d097e9d2-0ff0-5de7-b4a1-9143f8ae9532",
+      "name": "Is the complete MP4 already in Drive?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        2784,
+        1904
+      ]
+    },
+    {
+      "parameters": {
+        "method": "PATCH",
+        "url": "={{ 'https://www.googleapis.com/upload/drive/v3/files/' + $('Delivery · Plan Google Drive folders and files').item.json.file.id + '?uploadType=resumable' }}",
+        "authentication": "predefinedCredentialType",
+        "nodeCredentialType": "googleSheetsOAuth2Api",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "X-Upload-Content-Type",
+              "value": "video/mp4"
+            },
+            {
+              "name": "X-Upload-Content-Length",
+              "value": "={{ $('Delivery · Plan Google Drive folders and files').item.json.size }}"
+            }
+          ]
+        },
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ {} }}",
+        "options": {
+          "response": {
+            "response": {
+              "fullResponse": true,
+              "responseFormat": "text"
+            }
+          }
+        }
+      },
+      "id": "80384c04-85ff-5e86-81d1-96041a886c56",
+      "name": "Start the MP4 upload",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        2784,
+        2144
+      ]
+    },
+    {
+      "parameters": {
+        "jsCode": "const url=$json.headers?.location;\nif (typeof url !== 'string' || !/^https:\\/\\/www\\.googleapis\\.com\\/upload\\/drive\\/v3\\/files\\//.test(url)) throw new Error('Google did not return a Drive upload session.');\nreturn [{json:{url}}];"
+      },
+      "id": "ac4d3c52-67d8-5e36-9aaf-2cd335720e1a",
+      "name": "Check the Google upload address",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        3024,
+        2144
+      ]
+    },
+    {
+      "parameters": {
+        "url": "={{ 'http://host.docker.internal:5688/drive/media/' + $('Delivery · Plan Google Drive folders and files').item.json.script }}",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "X-Studio-Client",
+              "value": "n8n"
+            }
+          ]
+        },
+        "options": {
+          "response": {
+            "response": {
+              "responseFormat": "file"
+            }
+          }
+        }
+      },
+      "id": "19bfa127-ed46-552a-b014-5544574f6797",
+      "name": "Get the finished HyperFrames MP4",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        3248,
+        2144
+      ]
+    },
+    {
+      "parameters": {
+        "method": "PUT",
+        "url": "={{ $('Check the Google upload address').item.json.url }}",
+        "authentication": "predefinedCredentialType",
+        "nodeCredentialType": "googleSheetsOAuth2Api",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "Content-Type",
+              "value": "video/mp4"
+            }
+          ]
+        },
+        "sendBody": true,
+        "contentType": "binaryData",
+        "inputDataFieldName": "data",
+        "options": {
+          "timeout": 600000
+        }
+      },
+      "id": "362a4d51-8688-5d64-b0df-491ccc956053",
+      "name": "Upload the MP4 to Google Drive",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        3488,
+        2144
+      ]
+    },
+    {
+      "parameters": {
+        "url": "={{ 'https://www.googleapis.com/drive/v3/files/' + $('Delivery · Plan Google Drive folders and files').item.json.file.id + '?fields=id,name,mimeType,parents,trashed,size,md5Checksum,webViewLink' }}",
+        "authentication": "predefinedCredentialType",
+        "nodeCredentialType": "googleSheetsOAuth2Api",
+        "options": {}
+      },
+      "id": "fbfde774-2869-5e10-9f64-cfdbf3a41b7c",
+      "name": "Read the uploaded MP4 receipt",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        3712,
+        1904
+      ]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "http://host.docker.internal:5688/drive/confirm",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "X-Studio-Client",
+              "value": "n8n"
+            }
+          ]
+        },
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ {identity:$('Delivery · Read the Google account').item.json,script:$('Delivery · Plan Google Drive folders and files').item.json.script,file:$json} }}",
+        "options": {}
+      },
+      "id": "227857b9-9e09-5920-9c72-03be6cd266ff",
+      "name": "Confirm Drive delivery and save the link",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        3936,
+        1904
+      ]
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "feaf34d7-ee12-598c-ad9d-1afceb0c4387",
+              "name": "mode",
+              "type": "string",
+              "value": "preview"
+            },
+            {
+              "id": "78c8f62b-65e3-5997-96a9-e9bd95696774",
+              "name": "app",
+              "type": "string",
+              "value": "mixmatch"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "id": "336b0093-3abd-5f2f-abd5-e310a1bd0101",
+      "name": "Manual run settings",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        144,
+        -464
+      ]
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "638e1064-60d5-57c8-b7b6-24f5ab8cbe00",
+              "name": "mode",
+              "type": "string",
+              "value": "production"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "id": "2d927164-d77f-515f-9a6c-c4437472de2c",
+      "name": "Daily production settings",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        384,
+        -100
+      ]
+    },
+    {
+      "parameters": {
+        "mode": "expression",
+        "numberOutputs": 7,
+        "output": "={{ ({preview:0, production:1, 'check-google':2, 'preview-app':3, 'sync-scripts':4, 'one-per-app-test':6})[$json.mode] ?? 5 }}"
+      },
+      "id": "d961ee77-4176-5083-9325-067a39f42269",
+      "name": "Select studio mode",
+      "type": "n8n-nodes-base.switch",
+      "typeVersion": 3.2,
+      "position": [
+        400,
+        -320
+      ]
+    },
+    {
+      "parameters": {
+        "errorMessage": "Choose sync-scripts, preview, check-google, preview-app, or production."
+      },
+      "id": "07443ca9-b532-59be-a0b3-0f5af7fdd490",
+      "name": "Unknown studio mode",
+      "type": "n8n-nodes-base.stopAndError",
+      "typeVersion": 1,
+      "position": [
+        800,
+        -544
+      ]
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "80059aa5-59b4-5a38-bd0a-27d8181f89b2",
+              "name": "app",
+              "type": "string",
+              "value": "={{ $json.app }}"
+            },
+            {
+              "id": "bd096819-f81b-5d48-a32a-e6e2595cd981",
+              "name": "metadataOnly",
+              "type": "boolean",
+              "value": true
+            }
+          ]
+        },
+        "options": {}
+      },
+      "id": "0da91870-3e38-5e7d-b6d0-bf2780f04518",
+      "name": "Preview competitor metadata",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        -544,
+        1024
+      ]
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "fb12a84f-c558-5dee-933d-67d30b4ededd",
+              "leftValue": "={{ $('Select studio mode').first().json.mode === 'production' }}",
+              "rightValue": "",
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "id": "b5396d17-e68b-54fd-8f15-59b9314b6b5b",
+      "name": "Continue to daily production?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        176,
+        560
+      ]
+    },
+    {
+      "parameters": {},
+      "id": "45d60b66-ded9-521d-9298-061d5213e4d0",
+      "name": "Google setup verified",
+      "type": "n8n-nodes-base.noOp",
+      "typeVersion": 1,
+      "position": [
+        -96,
+        576
+      ]
+    },
+    {
+      "parameters": {
+        "content": "## Video Studio\nRun **From Run studio manually** for a free preview. Follow the submission README to configure credentials and private references. Keep the workflow unpublished. The two scheduled trigger nodes are disabled in this copy. Paid runs require explicit selection and cost approval.",
+        "height": 270,
+        "width": 555,
+        "color": 5
+      },
+      "id": "a477ae77-e32c-5e8a-8f04-19cda9dd530e",
+      "name": "Studio controls",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        -512,
+        -752
+      ]
+    },
+    {
+      "parameters": {
+        "endpointUrl": "https://mcp.higgsfield.ai/mcp",
+        "authentication": "mcpOAuth2Api",
+        "tool": {
+          "__rl": true,
+          "mode": "id",
+          "value": "estimate_video_cost"
+        },
+        "inputMode": "json",
+        "jsonInput": "={{ $json.args }}",
+        "options": {
+          "timeout": 90000
+        }
+      },
+      "id": "c0887bba-f8b3-5e23-8c8c-633989d53529",
+      "name": "Quote the portrait generation",
+      "type": "@n8n/n8n-nodes-langchain.mcpClient",
+      "typeVersion": 1.1,
+      "position": [
+        3840,
+        576
+      ]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "http://host.docker.internal:5688/quoted",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "X-Studio-Client",
+              "value": "n8n"
+            }
+          ]
+        },
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ {clip:$('Claim one production task').item.json.clip,lease:$('Claim one production task').item.json.lease,result:$json} }}",
+        "options": {
+          "batching": {
+            "batch": {
+              "batchSize": 1,
+              "batchInterval": 150
+            }
+          },
+          "timeout": 330000
+        }
+      },
+      "id": "34ccb4f6-0c90-594a-ac8d-44eace0eafbc",
+      "name": "Save the Higgsfield quote",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        4096,
+        576
+      ]
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "4b85bde2-75db-50bc-b826-fe3483bbd1cc",
+              "leftValue": "={{ $json.delivered }}",
+              "rightValue": "",
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "id": "79516fb9-6e23-56cb-9beb-13cf599d607d",
+      "name": "Are all formats delivered?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        4192,
+        1904
+      ]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "http://host.docker.internal:5688/costs/plan",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "X-Studio-Client",
+              "value": "n8n"
+            }
+          ]
+        },
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ {script:$json.script} }}",
+        "options": {
+          "batching": {
+            "batch": {
+              "batchSize": 1,
+              "batchInterval": 150
+            }
+          },
+          "timeout": 330000
+        }
+      },
+      "id": "3f8de12c-6ef0-5ce9-b33b-6208d26fcdb8",
+      "name": "Prepare the video cost row",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        4448,
+        1904
+      ]
+    },
+    {
+      "parameters": {
+        "url": "={{ $json.readUrl }}",
+        "authentication": "predefinedCredentialType",
+        "nodeCredentialType": "googleSheetsOAuth2Api",
+        "options": {}
+      },
+      "id": "fe88ef6b-ff42-5afc-a5d1-d4c595797f69",
+      "name": "Check the current cost row",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        4704,
+        1904
+      ]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "http://host.docker.internal:5688/costs/check",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "X-Studio-Client",
+              "value": "n8n"
+            }
+          ]
+        },
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ {script:$('Prepare the video cost row').item.json.script,readback:$json} }}",
+        "options": {
+          "batching": {
+            "batch": {
+              "batchSize": 1,
+              "batchInterval": 150
+            }
+          },
+          "timeout": 330000
+        }
+      },
+      "id": "d8664538-c4e3-5593-b8a8-ab50ea3d97d7",
+      "name": "Verify the destination cost row",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        4960,
+        1904
+      ]
+    },
+    {
+      "parameters": {
+        "method": "PUT",
+        "url": "={{ $json.writeUrl }}",
+        "authentication": "predefinedCredentialType",
+        "nodeCredentialType": "googleSheetsOAuth2Api",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ $json.body }}",
+        "options": {}
+      },
+      "id": "2d7567e3-c432-5176-adbe-b9992a8c5ec2",
+      "name": "Write the video cost row",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        5216,
+        1904
+      ]
+    },
+    {
+      "parameters": {
+        "url": "={{ $('Prepare the video cost row').item.json.readUrl }}",
+        "authentication": "predefinedCredentialType",
+        "nodeCredentialType": "googleSheetsOAuth2Api",
+        "options": {}
+      },
+      "id": "ff218c7b-44fd-518a-9b98-0a4bd553b36f",
+      "name": "Read back the video costs",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        5472,
+        1904
+      ]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "http://host.docker.internal:5688/costs/confirm",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "X-Studio-Client",
+              "value": "n8n"
+            }
+          ]
+        },
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ {script:$('Prepare the video cost row').item.json.script,readback:$json} }}",
+        "options": {
+          "batching": {
+            "batch": {
+              "batchSize": 1,
+              "batchInterval": 150
+            }
+          },
+          "timeout": 330000
+        }
+      },
+      "id": "186fe081-6f62-5432-8f22-2f106634290e",
+      "name": "Verify the app cost entry",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        5728,
+        1904
+      ]
+    },
+    {
+      "parameters": {
+        "url": "https://www.googleapis.com/drive/v3/about?fields=user(emailAddress)",
+        "authentication": "predefinedCredentialType",
+        "nodeCredentialType": "googleSheetsOAuth2Api",
+        "options": {}
+      },
+      "id": "721ce441-02ad-50a6-a835-de2bfcc4f772",
+      "name": "Read the script sync Google account",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        784,
+        -800
+      ]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "http://host.docker.internal:5688/google/account",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "X-Studio-Client",
+              "value": "n8n"
+            }
+          ]
+        },
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ $json }}",
+        "options": {}
+      },
+      "id": "419db8c9-d6e6-5d20-a33e-e2e4fd1de597",
+      "name": "Verify script sync account",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        1040,
+        -800
+      ]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "http://host.docker.internal:5688/sheets/sync-start",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "X-Studio-Client",
+              "value": "n8n"
+            }
+          ]
+        },
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ $json.batch === undefined ? {} : {day:$json.day,batch:$json.batch} }}",
+        "options": {}
+      },
+      "id": "ece359d8-e477-597b-a529-69254e8301ec",
+      "name": "Select saved scripts to sync",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        1040,
+        2800
+      ]
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "4b85bde2-75db-50bc-b826-fe3483bbd1cc",
+              "leftValue": "={{ $json.hasScripts }}",
+              "rightValue": "",
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "id": "69c89d8e-d51b-52e3-a58c-9d4cc48f97a1",
+      "name": "Are there saved scripts?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        1280,
+        2800
+      ]
+    },
+    {
+      "parameters": {
+        "url": "={{ $json.metadataUrl }}",
+        "authentication": "predefinedCredentialType",
+        "nodeCredentialType": "googleSheetsOAuth2Api",
+        "options": {}
+      },
+      "id": "948d74dd-39df-5998-a58d-8a2cb798508b",
+      "name": "Read script sync layout",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        1520,
+        2704
+      ]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "http://host.docker.internal:5688/sheets/sync-inspect",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "X-Studio-Client",
+              "value": "n8n"
+            }
+          ]
+        },
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ {scope:$('Select saved scripts to sync').item.json.scope,metadata:$json} }}",
+        "options": {}
+      },
+      "id": "8c798618-951f-5949-9744-d9201872bda7",
+      "name": "Find existing script ranges",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        1760,
+        2704
+      ]
+    },
+    {
+      "parameters": {
+        "url": "={{ $json.readUrl }}",
+        "authentication": "predefinedCredentialType",
+        "nodeCredentialType": "googleSheetsOAuth2Api",
+        "options": {}
+      },
+      "id": "9be254e6-b3a5-591c-9513-0bdad6e2c8e2",
+      "name": "Read existing script rows",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        2000,
+        2704
+      ]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "http://host.docker.internal:5688/sheets/sync-write",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "X-Studio-Client",
+              "value": "n8n"
+            }
+          ]
+        },
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ {scope:$('Select saved scripts to sync').item.json.scope,metadata:$('Read script sync layout').item.json,readback:$json} }}",
+        "options": {}
+      },
+      "id": "b270ac5d-587c-5346-af12-5fff5e5bdd4f",
+      "name": "Match scripts by ID",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        2240,
+        2704
+      ]
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "4b85bde2-75db-50bc-b826-fe3483bbd1cc",
+              "leftValue": "={{ $json.needsWrite }}",
+              "rightValue": "",
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "id": "e65b6a72-3acb-54b0-b774-6a46ba100ace",
+      "name": "Do saved script rows need updating?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        2480,
+        2704
+      ]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "={{ $json.writeUrl }}",
+        "authentication": "predefinedCredentialType",
+        "nodeCredentialType": "googleSheetsOAuth2Api",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ $json.body }}",
+        "options": {}
+      },
+      "id": "6deca79e-294e-5fde-934a-11d8634d14b2",
+      "name": "Update the app script rows",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        2720,
+        2608
+      ]
+    },
+    {
+      "parameters": {
+        "url": "={{ $('Match scripts by ID').item.json.readUrl }}",
+        "authentication": "predefinedCredentialType",
+        "nodeCredentialType": "googleSheetsOAuth2Api",
+        "options": {}
+      },
+      "id": "e352e8ec-d209-570a-b5b5-63050e810170",
+      "name": "Read synced script rows",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        2960,
+        2704
+      ]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "http://host.docker.internal:5688/sheets/sync-confirm",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "X-Studio-Client",
+              "value": "n8n"
+            }
+          ]
+        },
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ {scope:$('Select saved scripts to sync').item.json.scope,readback:$json} }}",
+        "options": {}
+      },
+      "id": "9a5a0398-7c00-5e64-a6ac-16044b0e9abf",
+      "name": "Verify saved script contents",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        3200,
+        2704
+      ]
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "4b85bde2-75db-50bc-b826-fe3483bbd1cc",
+              "leftValue": "={{ $json.continueWriting }}",
+              "rightValue": "",
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "id": "04983034-189b-5bdb-be38-1d46e134706a",
+      "name": "Resume the writing loop?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        3440,
+        2800
+      ]
+    },
+    {
+      "parameters": {},
+      "id": "6ceae5b2-4cbf-5010-8f49-3c41916757df",
+      "name": "Scripts are up to date",
+      "type": "n8n-nodes-base.noOp",
+      "typeVersion": 1,
+      "position": [
+        3680,
+        2896
+      ]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "http://host.docker.internal:5688/scripts/analyze-pdf",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "X-Studio-Client",
+              "value": "n8n"
+            }
+          ]
+        },
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ {day: $json.day, batch: $json.batches} }}",
+        "options": {
+          "timeout": 1200000
+        }
+      },
+      "id": "6743360a-4deb-53de-b1aa-eb1a4a3f1d2a",
+      "name": "Analyze the app campaign PDF",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        1184,
+        1120
+      ]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "http://host.docker.internal:5688/prompt-engineer",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "X-Studio-Client",
+              "value": "n8n"
+            }
+          ]
+        },
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ {clip:$json.clip,lease:$json.lease} }}",
+        "options": {
+          "timeout": 900000
+        }
+      },
+      "id": "c75f1045-fba0-59a3-8534-4db63642f3dc",
+      "name": "Prompt Engineer Agent",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        3584,
+        576
+      ]
+    },
+    {
+      "parameters": {
+        "url": "https://www.googleapis.com/drive/v3/about?fields=user(emailAddress)",
+        "authentication": "predefinedCredentialType",
+        "nodeCredentialType": "googleSheetsOAuth2Api",
+        "options": {}
+      },
+      "id": "da58a1e0-5581-5565-8c59-44553301100b",
+      "name": "Read the test Google account",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        752,
+        560
+      ]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "http://host.docker.internal:5688/google/account",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "X-Studio-Client",
+              "value": "n8n"
+            }
+          ]
+        },
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ $json }}",
+        "options": {}
+      },
+      "id": "eb8ad953-378e-593c-a596-a09b2d6902c5",
+      "name": "Verify the test Google account",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        976,
+        560
+      ]
+    },
+    {
+      "name": "Start one video per app",
+      "id": "91e1b3b0-a1c1-5c8e-9a90-ec6c289b682d",
+      "position": [
+        1216,
+        560
+      ],
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "parameters": {
+        "method": "POST",
+        "url": "http://host.docker.internal:5688/test/start",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "X-Studio-Client",
+              "value": "n8n"
+            }
+          ]
+        },
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ {executionId:String($execution.id)} }}",
+        "options": {
+          "timeout": 60000
+        }
+      }
+    },
+    {
+      "name": "Continue the app test?",
+      "id": "d731ab96-63d9-53e4-9b52-f5875b10fbe1",
+      "position": [
+        5888,
+        1152
+      ],
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "e43a3c3a-47be-5478-b72d-80c6f66bab84",
+              "leftValue": "={{ $('Start one video per app').isExecuted || $('Start or resume 100 videos').isExecuted }}",
+              "rightValue": "",
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "notes": "Continue only the scoped test or the scoped 100-video run started by this execution."
+    },
+    {
+      "name": "Read app test progress",
+      "id": "ef7c6779-d81b-5703-90ce-2de4a8700471",
+      "position": [
+        6112,
+        1152
+      ],
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "parameters": {
+        "method": "POST",
+        "url": "http://host.docker.internal:5688/test/status",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "X-Studio-Client",
+              "value": "n8n"
+            }
+          ]
+        },
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ {day:$('Start one video per app').first().json.day} }}",
+        "options": {
+          "timeout": 60000
+        }
+      }
+    },
+    {
+      "name": "Check app test delivery status",
+      "id": "b93e7f16-8685-576c-b588-d72b50ba0dee",
+      "position": [
+        6336,
+        1152
+      ],
+      "type": "n8n-nodes-base.switch",
+      "typeVersion": 3.2,
+      "parameters": {
+        "mode": "expression",
+        "numberOutputs": 3,
+        "output": "={{ $json.progress === 'complete' ? 0 : ($json.progress === 'waiting' && $runIndex < 2500 ? 1 : 2) }}"
+      }
+    },
+    {
+      "name": "App test videos delivered",
+      "id": "f9dd0ac5-d7e0-59be-8c4a-68968f93e77a",
+      "position": [
+        6592,
+        944
+      ],
+      "type": "n8n-nodes-base.noOp",
+      "typeVersion": 1,
+      "parameters": {}
+    },
+    {
+      "name": "Wait for the next test task",
+      "id": "32f216b5-2cc9-5702-b627-9df5b56c08d8",
+      "position": [
+        6592,
+        1152
+      ],
+      "type": "n8n-nodes-base.wait",
+      "typeVersion": 1.1,
+      "parameters": {
+        "resume": "timeInterval",
+        "amount": "={{ Math.min(40, Math.max(1, Number($json.retryAfterSeconds) || 1)) }}",
+        "unit": "seconds"
+      }
+    },
+    {
+      "name": "App test needs attention",
+      "id": "57a89850-820e-579d-98b9-3cc2db35bed3",
+      "position": [
+        6592,
+        1376
+      ],
+      "type": "n8n-nodes-base.stopAndError",
+      "typeVersion": 1,
+      "parameters": {
+        "errorMessage": "={{ $json.progress === 'attention' ? ($json.reason || 'Review the one-per-app test status.') : 'The test reached its polling limit. Inspect the saved progress and resume this batch.' }}"
+      }
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "afd5bced-0839-5546-8aaa-22a3a643a3b7",
+              "leftValue": "={{ $execution.mode === 'test' }}",
+              "rightValue": "",
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "id": "687ef70c-2207-59fb-98cf-b1f61d941790",
+      "name": "Did the editor request an app test?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        128,
+        -208
+      ]
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "4aaddb9a-9a26-5c6b-9c83-1b74cd76ab2a",
+              "leftValue": "={{ $execution.mode === 'test' }}",
+              "rightValue": "",
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "id": "bb89e853-a320-5e6e-9593-f7683d3d7d6f",
+      "name": "Did the editor request 100 videos?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        128,
+        -928
+      ]
+    },
+    {
+      "parameters": {
+        "url": "https://www.googleapis.com/drive/v3/about?fields=user(emailAddress)",
+        "authentication": "predefinedCredentialType",
+        "nodeCredentialType": "googleSheetsOAuth2Api",
+        "options": {}
+      },
+      "id": "54a0f1d2-eab9-517f-a173-c576d7c418c1",
+      "name": "Read the 100-video Google account",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        392,
+        -1008
+      ]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "http://host.docker.internal:5688/google/account",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "X-Studio-Client",
+              "value": "n8n"
+            }
+          ]
+        },
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ $json }}",
+        "options": {}
+      },
+      "id": "4697628f-632d-5efc-83fb-bd165678169a",
+      "name": "Verify the 100-video Google account",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        636,
+        -1008
+      ]
+    },
+    {
+      "name": "Start or resume 100 videos",
+      "id": "07958446-d8fe-55e8-a9b4-5661458170b8",
+      "position": [
+        912,
+        -1008
+      ],
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "parameters": {
+        "method": "POST",
+        "url": "http://host.docker.internal:5688/full/start",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "X-Studio-Client",
+              "value": "n8n"
+            }
+          ]
+        },
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ {executionId:String($execution.id)} }}",
+        "options": {
+          "timeout": 60000
+        }
+      }
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "a84cb83e-531f-5e1e-9107-3d1937ff4ab3",
+              "leftValue": "={{ $('Start or resume 100 videos').isExecuted }}",
+              "rightValue": "",
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "id": "3bb7752d-3d5d-58ce-94dd-d23ead436f27",
+      "name": "Is this the 100-video batch?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        6104,
+        1152
+      ]
+    },
+    {
+      "name": "Read 100-video delivery progress",
+      "id": "0722e739-df74-57de-878e-44bea97afac1",
+      "position": [
+        6344,
+        744
+      ],
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "parameters": {
+        "method": "POST",
+        "url": "http://host.docker.internal:5688/full/status",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "X-Studio-Client",
+              "value": "n8n"
+            }
+          ]
+        },
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ {day:$('Start or resume 100 videos').first().json.day} }}",
+        "options": {
+          "timeout": 60000
+        }
+      }
+    },
+    {
+      "name": "Check 100-video delivery status",
+      "id": "8e8d1e87-4235-581e-b4ea-02fc3e583bfb",
+      "position": [
+        6584,
+        744
+      ],
+      "type": "n8n-nodes-base.switch",
+      "typeVersion": 3.2,
+      "parameters": {
+        "mode": "expression",
+        "numberOutputs": 3,
+        "output": "={{ $json.progress === 'complete' && Number($json.deliveredCount) === 100 && Number($json.assetCount) === 300 && Number($json.costRows) === 100 ? 0 : ($json.progress === 'waiting' && $runIndex < 25000 ? 1 : 2) }}"
+      }
+    },
+    {
+      "name": "100 videos delivered",
+      "id": "40295763-749a-5e60-8011-696f07f046a2",
+      "position": [
+        6824,
+        552
+      ],
+      "type": "n8n-nodes-base.noOp",
+      "typeVersion": 1,
+      "parameters": {}
+    },
+    {
+      "name": "100-video batch needs attention",
+      "id": "30ab3104-d89b-54c6-8922-a1738ec4e351",
+      "position": [
+        6824,
+        848
+      ],
+      "type": "n8n-nodes-base.stopAndError",
+      "typeVersion": 1,
+      "parameters": {
+        "errorMessage": "={{ $json.progress === 'attention' ? ($json.reason || 'Review the 100-video batch.') : 'The 100-video run stopped before all 300 files and 100 cost rows were verified. Inspect its saved progress and resume the same batch.' }}"
+      }
+    },
+    {
+      "id": "3dd6101a-e480-5a47-82ce-1a51f41a14f9",
+      "name": "Which character reference step?",
+      "position": [
+        3824,
+        -528
+      ],
+      "type": "n8n-nodes-base.switch",
+      "typeVersion": 3.2,
+      "parameters": {
+        "mode": "expression",
+        "numberOutputs": 8,
+        "output": "={{ ({\"video\": 0, \"sheetQuote\": 1, \"sheetSubmit\": 2, \"sheetPoll\": 3, \"sheetUpload\": 4, \"sheetConfirm\": 5, \"wait\": 6})[$json.kind] ?? 7 }}"
+      }
+    },
+    {
+      "id": "5736605e-b8e3-512f-a598-3e1aff67209b",
+      "name": "Quote the GPT Image 2.6 character sheet",
+      "position": [
+        4112,
+        -1264
+      ],
+      "type": "@n8n/n8n-nodes-langchain.mcpClient",
+      "typeVersion": 1.1,
+      "parameters": {
+        "endpointUrl": "https://mcp.higgsfield.ai/mcp",
+        "authentication": "mcpOAuth2Api",
+        "tool": {
+          "__rl": true,
+          "mode": "id",
+          "value": "estimate_image_cost"
+        },
+        "inputMode": "json",
+        "jsonInput": "={{ $json.args }}",
+        "options": {
+          "timeout": 90000
+        }
+      }
+    },
+    {
+      "id": "c5961956-8cb0-5e12-a5ad-975e7bdc71dc",
+      "name": "Record the character sheet quote",
+      "position": [
+        4416,
+        -1264
+      ],
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "parameters": {
+        "method": "POST",
+        "url": "http://host.docker.internal:5688/character/quoted",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "X-Studio-Client",
+              "value": "n8n"
+            }
+          ]
+        },
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ {clip:$('Claim one production task').item.json.clip,lease:$('Claim one production task').item.json.lease,result:$json} }}",
+        "options": {
+          "timeout": 900000
+        }
+      }
+    },
+    {
+      "id": "0e930ca1-c32a-5b33-a740-467bbf975de6",
+      "name": "Generate the GPT Image 2.6 character sheet",
+      "position": [
+        4112,
+        -1008
+      ],
+      "type": "@n8n/n8n-nodes-langchain.mcpClient",
+      "typeVersion": 1.1,
+      "parameters": {
+        "endpointUrl": "https://mcp.higgsfield.ai/mcp",
+        "authentication": "mcpOAuth2Api",
+        "tool": {
+          "__rl": true,
+          "mode": "id",
+          "value": "generate_image"
+        },
+        "inputMode": "json",
+        "jsonInput": "={{ $json.args }}",
+        "options": {
+          "timeout": 90000
+        }
+      }
+    },
+    {
+      "id": "3460bcb4-2bae-5e32-8094-42b4770bbeb9",
+      "name": "Save the character sheet job",
+      "position": [
+        4416,
+        -1008
+      ],
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "parameters": {
+        "method": "POST",
+        "url": "http://host.docker.internal:5688/character/submitted",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "X-Studio-Client",
+              "value": "n8n"
+            }
+          ]
+        },
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ {clip:$('Claim one production task').item.json.clip,lease:$('Claim one production task').item.json.lease,result:$json} }}",
+        "options": {
+          "timeout": 900000
+        }
+      }
+    },
+    {
+      "id": "dcdcd231-f526-5efb-af54-64341aaccaea",
+      "name": "Check the character sheet job",
+      "position": [
+        4112,
+        -752
+      ],
+      "type": "@n8n/n8n-nodes-langchain.mcpClient",
+      "typeVersion": 1.1,
+      "parameters": {
+        "endpointUrl": "https://mcp.higgsfield.ai/mcp",
+        "authentication": "mcpOAuth2Api",
+        "tool": {
+          "__rl": true,
+          "mode": "id",
+          "value": "jobs_wait"
+        },
+        "inputMode": "json",
+        "jsonInput": "={{ $json.args }}",
+        "options": {
+          "timeout": 90000
+        }
+      }
+    },
+    {
+      "id": "24c59926-7f4c-5430-927d-6a7999df0794",
+      "name": "Prepare the portrait reference from the sheet",
+      "position": [
+        4416,
+        -752
+      ],
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "parameters": {
+        "method": "POST",
+        "url": "http://host.docker.internal:5688/character/polled",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "X-Studio-Client",
+              "value": "n8n"
+            }
+          ]
+        },
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ {clip:$('Claim one production task').item.json.clip,lease:$('Claim one production task').item.json.lease,result:$json} }}",
+        "options": {
+          "timeout": 900000
+        }
+      }
+    },
+    {
+      "id": "e40b7c69-3d87-5f24-9aa1-57939239992b",
+      "name": "Request a portrait upload URL",
+      "position": [
+        4112,
+        -496
+      ],
+      "type": "@n8n/n8n-nodes-langchain.mcpClient",
+      "typeVersion": 1.1,
+      "parameters": {
+        "endpointUrl": "https://mcp.higgsfield.ai/mcp",
+        "authentication": "mcpOAuth2Api",
+        "tool": {
+          "__rl": true,
+          "mode": "id",
+          "value": "media_upload"
+        },
+        "inputMode": "json",
+        "jsonInput": "={{ $json.args }}",
+        "options": {
+          "timeout": 90000
+        }
+      }
+    },
+    {
+      "id": "c6346805-b302-5f58-848a-37f2f3759511",
+      "name": "Upload the portrait reference",
+      "position": [
+        4416,
+        -496
+      ],
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "parameters": {
+        "method": "POST",
+        "url": "http://host.docker.internal:5688/character/uploaded",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "X-Studio-Client",
+              "value": "n8n"
+            }
+          ]
+        },
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ {clip:$('Claim one production task').item.json.clip,lease:$('Claim one production task').item.json.lease,result:$json} }}",
+        "options": {
+          "timeout": 900000
+        }
+      }
+    },
+    {
+      "id": "bf736619-75d5-581d-84f2-71f5218e831d",
+      "name": "Confirm the portrait with Higgsfield",
+      "position": [
+        4112,
+        -240
+      ],
+      "type": "@n8n/n8n-nodes-langchain.mcpClient",
+      "typeVersion": 1.1,
+      "parameters": {
+        "endpointUrl": "https://mcp.higgsfield.ai/mcp",
+        "authentication": "mcpOAuth2Api",
+        "tool": {
+          "__rl": true,
+          "mode": "id",
+          "value": "media_confirm"
+        },
+        "inputMode": "json",
+        "jsonInput": "={{ $json.args }}",
+        "options": {
+          "timeout": 90000
+        }
+      }
+    },
+    {
+      "id": "d90bee1f-d112-59b2-a391-8d14bbd18be4",
+      "name": "Save the confirmed portrait reference",
+      "position": [
+        4416,
+        -240
+      ],
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "parameters": {
+        "method": "POST",
+        "url": "http://host.docker.internal:5688/character/confirmed",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "X-Studio-Client",
+              "value": "n8n"
+            }
+          ]
+        },
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ {clip:$('Claim one production task').item.json.clip,lease:$('Claim one production task').item.json.lease,result:$json} }}",
+        "options": {
+          "timeout": 900000
+        }
+      }
+    },
+    {
+      "id": "116ecf3e-fa25-5b35-9df9-f9097b5d8ac3",
+      "name": "Unexpected character reference step",
+      "position": [
+        4112,
+        240
+      ],
+      "type": "n8n-nodes-base.stopAndError",
+      "typeVersion": 1,
+      "parameters": {
+        "errorMessage": "={{ 'Unexpected Studio character reference step: ' + String($json.kind) }}"
+      }
+    }
+  ],
+  "connections": {
+    "Load daily brand brief": {
+      "main": [
+        [
+          {
+            "node": "Split the app briefs",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Split the app briefs": {
+      "main": [
+        [
+          {
+            "node": "Research one app at a time",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Research one app at a time": {
+      "main": [
+        [
+          {
+            "node": "Split into writing batches",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Collect competitor metadata and ad references",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Split into writing batches": {
+      "main": [
+        [
+          {
+            "node": "Write one batch at a time",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Write one batch at a time": {
+      "main": [
+        [
+          {
+            "node": "Prepare the complete script batch",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Analyze the app campaign PDF",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Write and save a script batch": {
+      "main": [
+        [
+          {
+            "node": "Select saved scripts to sync",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Prepare the complete script batch": {
+      "main": [
+        [
+          {
+            "node": "Read the script tab metadata",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Read the script tab metadata": {
+      "main": [
+        [
+          {
+            "node": "Prepare the Google Sheets write",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Prepare the Google Sheets write": {
+      "main": [
+        [
+          {
+            "node": "Do the app tabs need scripts?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Do the app tabs need scripts?": {
+      "main": [
+        [
+          {
+            "node": "Save all scripts to Google Sheets",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Read back the daily scripts",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Save all scripts to Google Sheets": {
+      "main": [
+        [
+          {
+            "node": "Read back the daily scripts",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Read back the daily scripts": {
+      "main": [
+        [
+          {
+            "node": "Verify batch and release video queue",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Read the Google account": {
+      "main": [
+        [
+          {
+            "node": "Verify the selected Google account",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Verify the selected Google account": {
+      "main": [
+        [
+          {
+            "node": "Check access to the script sheet",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Check access to the script sheet": {
+      "main": [
+        [
+          {
+            "node": "Verify Google Sheets edit access",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Verify Google Sheets edit access": {
+      "main": [
+        [
+          {
+            "node": "Read the app tab layout",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Read the app tab layout": {
+      "main": [
+        [
+          {
+            "node": "Plan active app tabs",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Plan active app tabs": {
+      "main": [
+        [
+          {
+            "node": "Are any app tabs missing?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Are any app tabs missing?": {
+      "main": [
+        [
+          {
+            "node": "Create the missing app tabs",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Read all app headers",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Create the missing app tabs": {
+      "main": [
+        [
+          {
+            "node": "Read all app headers",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Read all app headers": {
+      "main": [
+        [
+          {
+            "node": "Verify active app tabs",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Verify active app tabs": {
+      "main": [
+        [
+          {
+            "node": "Reserve Google Drive IDs",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Reserve Google Drive IDs": {
+      "main": [
+        [
+          {
+            "node": "Plan Google Drive folders and files",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Plan Google Drive folders and files": {
+      "main": [
+        [
+          {
+            "node": "Create or reuse Studio Videos folder",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Create or reuse Studio Videos folder": {
+      "main": [
+        [
+          {
+            "node": "Check Studio Videos folder response",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Check Studio Videos folder response": {
+      "main": [
+        [
+          {
+            "node": "Read Studio Videos folder from Drive",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Read Studio Videos folder from Drive": {
+      "main": [
+        [
+          {
+            "node": "Verify Studio Videos folder",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Verify Studio Videos folder": {
+      "main": [
+        [
+          {
+            "node": "List app folders",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "List app folders": {
+      "main": [
+        [
+          {
+            "node": "Create or reuse app folders",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Create or reuse app folders": {
+      "main": [
+        [
+          {
+            "node": "Check each folder response",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Check each folder response": {
+      "main": [
+        [
+          {
+            "node": "Read each app folder",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Read each app folder": {
+      "main": [
+        [
+          {
+            "node": "Show the connected account and folder",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Collect competitor metadata and ad references": {
+      "main": [
+        [
+          {
+            "node": "Run competitive ad analysis?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Run competitive ad analysis?": {
+      "main": [
+        [
+          {
+            "node": "Competitive Ads Extractor",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Show public competitor metadata",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Competitive Ads Extractor": {
+      "main": [
+        [
+          {
+            "node": "Research one app at a time",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Claim one production task": {
+      "main": [
+        [
+          {
+            "node": "Which stage is ready?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Which stage is ready?": {
+      "main": [
+        [
+          {
+            "node": "Prompt Engineer Agent",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Check Higgsfield clip status",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Edit in HeyGen HyperFrames and export MP4",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Queue is empty",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Delivery · Read the Google account",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Prepare the video cost row",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Higgsfield · Gemini Omni Flash 1.2": {
+      "main": [
+        [
+          {
+            "node": "Save the Higgsfield job ID",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Check Higgsfield clip status": {
+      "main": [
+        [
+          {
+            "node": "Save the completed scene",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Delivery · Read the Google account": {
+      "main": [
+        [
+          {
+            "node": "Delivery · Verify the selected Google account",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Delivery · Verify the selected Google account": {
+      "main": [
+        [
+          {
+            "node": "Delivery · Reserve Google Drive IDs",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Delivery · Reserve Google Drive IDs": {
+      "main": [
+        [
+          {
+            "node": "Delivery · Plan Google Drive folders and files",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Delivery · Plan Google Drive folders and files": {
+      "main": [
+        [
+          {
+            "node": "Delivery · Create or reuse Studio Videos folder",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Delivery · Create or reuse Studio Videos folder": {
+      "main": [
+        [
+          {
+            "node": "Delivery · Check Studio Videos folder response",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Delivery · Check Studio Videos folder response": {
+      "main": [
+        [
+          {
+            "node": "Delivery · Read Studio Videos folder from Drive",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Delivery · Read Studio Videos folder from Drive": {
+      "main": [
+        [
+          {
+            "node": "Delivery · Verify Studio Videos folder",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Delivery · Verify Studio Videos folder": {
+      "main": [
+        [
+          {
+            "node": "Create or reuse app folder",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Create or reuse app folder": {
+      "main": [
+        [
+          {
+            "node": "Check app folder response",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Check app folder response": {
+      "main": [
+        [
+          {
+            "node": "Read app folder from Drive",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Read app folder from Drive": {
+      "main": [
+        [
+          {
+            "node": "Verify app folder",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Verify app folder": {
+      "main": [
+        [
+          {
+            "node": "Create or reuse dated folder",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Create or reuse dated folder": {
+      "main": [
+        [
+          {
+            "node": "Check dated folder response",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Check dated folder response": {
+      "main": [
+        [
+          {
+            "node": "Read dated folder from Drive",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Read dated folder from Drive": {
+      "main": [
+        [
+          {
+            "node": "Verify dated folder",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Verify dated folder": {
+      "main": [
+        [
+          {
+            "node": "Create or reuse video file",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Create or reuse video file": {
+      "main": [
+        [
+          {
+            "node": "Check video file response",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Check video file response": {
+      "main": [
+        [
+          {
+            "node": "Read video file from Drive",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Read video file from Drive": {
+      "main": [
+        [
+          {
+            "node": "Verify video file",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Verify video file": {
+      "main": [
+        [
+          {
+            "node": "Is the complete MP4 already in Drive?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Is the complete MP4 already in Drive?": {
+      "main": [
+        [
+          {
+            "node": "Read the uploaded MP4 receipt",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Start the MP4 upload",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Start the MP4 upload": {
+      "main": [
+        [
+          {
+            "node": "Check the Google upload address",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Check the Google upload address": {
+      "main": [
+        [
+          {
+            "node": "Get the finished HyperFrames MP4",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Get the finished HyperFrames MP4": {
+      "main": [
+        [
+          {
+            "node": "Upload the MP4 to Google Drive",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Upload the MP4 to Google Drive": {
+      "main": [
+        [
+          {
+            "node": "Read the uploaded MP4 receipt",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Read the uploaded MP4 receipt": {
+      "main": [
+        [
+          {
+            "node": "Confirm Drive delivery and save the link",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Verify batch and release video queue": {
+      "main": [
+        [
+          {
+            "node": "Claim one production task",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Show the connected account and folder": {
+      "main": [
+        [
+          {
+            "node": "Continue to daily production?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Continue to daily production?": {
+      "main": [
+        [
+          {
+            "node": "Load daily brand brief",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Google setup verified",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Run studio manually": {
+      "main": [
+        [
+          {
+            "node": "Manual run settings",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Manual run settings": {
+      "main": [
+        [
+          {
+            "node": "Select studio mode",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Daily production settings": {
+      "main": [
+        [
+          {
+            "node": "Select studio mode",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Select studio mode": {
+      "main": [
+        [
+          {
+            "node": "Preview volume without spending",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Read the Google account",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Read the Google account",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Preview competitor metadata",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Read the script sync Google account",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Unknown studio mode",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Read the test Google account",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Preview competitor metadata": {
+      "main": [
+        [
+          {
+            "node": "Collect competitor metadata and ad references",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Quote the portrait generation": {
+      "main": [
+        [
+          {
+            "node": "Save the Higgsfield quote",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Save the Higgsfield quote": {
+      "main": [
+        [
+          {
+            "node": "Higgsfield · Gemini Omni Flash 1.2",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Confirm Drive delivery and save the link": {
+      "main": [
+        [
+          {
+            "node": "Are all formats delivered?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Are all formats delivered?": {
+      "main": [
+        [
+          {
+            "node": "Prepare the video cost row",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Continue the app test?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Prepare the video cost row": {
+      "main": [
+        [
+          {
+            "node": "Check the current cost row",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Check the current cost row": {
+      "main": [
+        [
+          {
+            "node": "Verify the destination cost row",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Verify the destination cost row": {
+      "main": [
+        [
+          {
+            "node": "Write the video cost row",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Write the video cost row": {
+      "main": [
+        [
+          {
+            "node": "Read back the video costs",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Read back the video costs": {
+      "main": [
+        [
+          {
+            "node": "Verify the app cost entry",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Read the script sync Google account": {
+      "main": [
+        [
+          {
+            "node": "Verify script sync account",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Verify script sync account": {
+      "main": [
+        [
+          {
+            "node": "Select saved scripts to sync",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Select saved scripts to sync": {
+      "main": [
+        [
+          {
+            "node": "Are there saved scripts?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Are there saved scripts?": {
+      "main": [
+        [
+          {
+            "node": "Read script sync layout",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Resume the writing loop?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Read script sync layout": {
+      "main": [
+        [
+          {
+            "node": "Find existing script ranges",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Find existing script ranges": {
+      "main": [
+        [
+          {
+            "node": "Read existing script rows",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Read existing script rows": {
+      "main": [
+        [
+          {
+            "node": "Match scripts by ID",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Match scripts by ID": {
+      "main": [
+        [
+          {
+            "node": "Do saved script rows need updating?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Do saved script rows need updating?": {
+      "main": [
+        [
+          {
+            "node": "Update the app script rows",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Read synced script rows",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Update the app script rows": {
+      "main": [
+        [
+          {
+            "node": "Read synced script rows",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Read synced script rows": {
+      "main": [
+        [
+          {
+            "node": "Verify saved script contents",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Verify saved script contents": {
+      "main": [
+        [
+          {
+            "node": "Resume the writing loop?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Resume the writing loop?": {
+      "main": [
+        [
+          {
+            "node": "Write one batch at a time",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Scripts are up to date",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Analyze the app campaign PDF": {
+      "main": [
+        [
+          {
+            "node": "Write and save a script batch",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Prompt Engineer Agent": {
+      "main": [
+        [
+          {
+            "node": "Which character reference step?",
+            "index": 0,
+            "type": "main"
+          }
+        ]
+      ]
+    },
+    "Read the test Google account": {
+      "main": [
+        [
+          {
+            "node": "Verify the test Google account",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Verify the test Google account": {
+      "main": [
+        [
+          {
+            "node": "Start one video per app",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Start one video per app": {
+      "main": [
+        [
+          {
+            "node": "Split the app briefs",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Save the Higgsfield job ID": {
+      "main": [
+        [
+          {
+            "node": "Continue the app test?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Save the completed scene": {
+      "main": [
+        [
+          {
+            "node": "Continue the app test?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Edit in HeyGen HyperFrames and export MP4": {
+      "main": [
+        [
+          {
+            "node": "Continue the app test?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Queue is empty": {
+      "main": [
+        [
+          {
+            "node": "Continue the app test?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Verify the app cost entry": {
+      "main": [
+        [
+          {
+            "node": "Continue the app test?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Continue the app test?": {
+      "main": [
+        [
+          {
+            "node": "Is this the 100-video batch?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Read app test progress": {
+      "main": [
+        [
+          {
+            "node": "Check app test delivery status",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Check app test delivery status": {
+      "main": [
+        [
+          {
+            "node": "App test videos delivered",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Wait for the next test task",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "App test needs attention",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Wait for the next test task": {
+      "main": [
+        [
+          {
+            "node": "Claim one production task",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Test one video per app": {
+      "main": [
+        [
+          {
+            "node": "Did the editor request an app test?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Generate 100 videos": {
+      "main": [
+        [
+          {
+            "node": "Did the editor request 100 videos?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Did the editor request an app test?": {
+      "main": [
+        [
+          {
+            "node": "Read the test Google account",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Daily production settings",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Did the editor request 100 videos?": {
+      "main": [
+        [
+          {
+            "node": "Read the 100-video Google account",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Claim one production task",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Read the 100-video Google account": {
+      "main": [
+        [
+          {
+            "node": "Verify the 100-video Google account",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Verify the 100-video Google account": {
+      "main": [
+        [
+          {
+            "node": "Start or resume 100 videos",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Start or resume 100 videos": {
+      "main": [
+        [
+          {
+            "node": "Split the app briefs",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Is this the 100-video batch?": {
+      "main": [
+        [
+          {
+            "node": "Read 100-video delivery progress",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Read app test progress",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Read 100-video delivery progress": {
+      "main": [
+        [
+          {
+            "node": "Check 100-video delivery status",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Check 100-video delivery status": {
+      "main": [
+        [
+          {
+            "node": "100 videos delivered",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Wait for the next test task",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "100-video batch needs attention",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Which character reference step?": {
+      "main": [
+        [
+          {
+            "node": "Quote the portrait generation",
+            "index": 0,
+            "type": "main"
+          }
+        ],
+        [
+          {
+            "node": "Quote the GPT Image 2.6 character sheet",
+            "index": 0,
+            "type": "main"
+          }
+        ],
+        [
+          {
+            "node": "Generate the GPT Image 2.6 character sheet",
+            "index": 0,
+            "type": "main"
+          }
+        ],
+        [
+          {
+            "node": "Check the character sheet job",
+            "index": 0,
+            "type": "main"
+          }
+        ],
+        [
+          {
+            "node": "Request a portrait upload URL",
+            "index": 0,
+            "type": "main"
+          }
+        ],
+        [
+          {
+            "node": "Confirm the portrait with Higgsfield",
+            "index": 0,
+            "type": "main"
+          }
+        ],
+        [
+          {
+            "node": "Continue the app test?",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Unexpected character reference step",
+            "index": 0,
+            "type": "main"
+          }
+        ]
+      ]
+    },
+    "Quote the GPT Image 2.6 character sheet": {
+      "main": [
+        [
+          {
+            "node": "Record the character sheet quote",
+            "index": 0,
+            "type": "main"
+          }
+        ]
+      ]
+    },
+    "Record the character sheet quote": {
+      "main": [
+        [
+          {
+            "node": "Which character reference step?",
+            "index": 0,
+            "type": "main"
+          }
+        ]
+      ]
+    },
+    "Generate the GPT Image 2.6 character sheet": {
+      "main": [
+        [
+          {
+            "node": "Save the character sheet job",
+            "index": 0,
+            "type": "main"
+          }
+        ]
+      ]
+    },
+    "Save the character sheet job": {
+      "main": [
+        [
+          {
+            "node": "Which character reference step?",
+            "index": 0,
+            "type": "main"
+          }
+        ]
+      ]
+    },
+    "Check the character sheet job": {
+      "main": [
+        [
+          {
+            "node": "Prepare the portrait reference from the sheet",
+            "index": 0,
+            "type": "main"
+          }
+        ]
+      ]
+    },
+    "Prepare the portrait reference from the sheet": {
+      "main": [
+        [
+          {
+            "node": "Which character reference step?",
+            "index": 0,
+            "type": "main"
+          }
+        ]
+      ]
+    },
+    "Request a portrait upload URL": {
+      "main": [
+        [
+          {
+            "node": "Upload the portrait reference",
+            "index": 0,
+            "type": "main"
+          }
+        ]
+      ]
+    },
+    "Upload the portrait reference": {
+      "main": [
+        [
+          {
+            "node": "Which character reference step?",
+            "index": 0,
+            "type": "main"
+          }
+        ]
+      ]
+    },
+    "Confirm the portrait with Higgsfield": {
+      "main": [
+        [
+          {
+            "node": "Save the confirmed portrait reference",
+            "index": 0,
+            "type": "main"
+          }
+        ]
+      ]
+    },
+    "Save the confirmed portrait reference": {
+      "main": [
+        [
+          {
+            "node": "Which character reference step?",
+            "index": 0,
+            "type": "main"
+          }
+        ]
+      ]
+    }
+  },
+  "settings": {
+    "executionOrder": "v1",
+    "timezone": "Asia/Kolkata",
+    "saveManualExecutions": true,
+    "binaryMode": "separate"
+  },
+  "pinData": {}
+}

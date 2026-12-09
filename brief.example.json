@@ -1,0 +1,96 @@
+{
+  "market": "India",
+  "referenceEdition": "2026-12-04",
+  "language": "Tamil",
+  "creativeLanguages": [
+    "Tamil",
+    "Telugu",
+    "Kannada",
+    "Malayalam",
+    "Hindi"
+  ],
+  "editProfile": "performance-v2",
+  "researchModel": "gpt-5.4",
+  "writingModel": "gpt-5-mini",
+  "scriptsPerDay": 100,
+  "scenesPerVideo": 1,
+  "secondsPerScene": 15,
+  "aspectRatio": "9:16",
+  "videosPerDay": 0,
+  "googleSheetUrl": "https://docs.google.com/spreadsheets/d/REPLACE_WITH_SCRIPT_SHEET_ID/edit",
+  "googleAccount": "owner@example.invalid",
+  "apps": [
+    {
+      "key": "hima",
+      "name": "Hima",
+      "videos": 18,
+      "category": "REPLACE_WITH_CATEGORY",
+      "product": "REPLACE_WITH_VERIFIED_PRODUCT_DESCRIPTION",
+      "audience": "REPLACE_WITH_INTENDED_AUDIENCE",
+      "brandFacts": [],
+      "sources": [],
+      "competitorPackages": [],
+      "campaignVideos": []
+    },
+    {
+      "key": "yappr",
+      "name": "Yappr",
+      "videos": 18,
+      "category": "REPLACE_WITH_CATEGORY",
+      "product": "REPLACE_WITH_VERIFIED_PRODUCT_DESCRIPTION",
+      "audience": "REPLACE_WITH_INTENDED_AUDIENCE",
+      "brandFacts": [],
+      "sources": [],
+      "competitorPackages": [],
+      "campaignVideos": []
+    },
+    {
+      "key": "blr_connect",
+      "name": "BLR Connect",
+      "videos": 16,
+      "category": "REPLACE_WITH_CATEGORY",
+      "product": "REPLACE_WITH_VERIFIED_PRODUCT_DESCRIPTION",
+      "audience": "REPLACE_WITH_INTENDED_AUDIENCE",
+      "brandFacts": [],
+      "sources": [],
+      "competitorPackages": [],
+      "campaignVideos": []
+    },
+    {
+      "key": "mixmatch",
+      "name": "MixMatch",
+      "videos": 16,
+      "category": "REPLACE_WITH_CATEGORY",
+      "product": "REPLACE_WITH_VERIFIED_PRODUCT_DESCRIPTION",
+      "audience": "REPLACE_WITH_INTENDED_AUDIENCE",
+      "brandFacts": [],
+      "sources": [],
+      "competitorPackages": [],
+      "campaignVideos": []
+    },
+    {
+      "key": "chat_street",
+      "name": "Chat Street",
+      "videos": 16,
+      "category": "REPLACE_WITH_CATEGORY",
+      "product": "REPLACE_WITH_VERIFIED_PRODUCT_DESCRIPTION",
+      "audience": "REPLACE_WITH_INTENDED_AUDIENCE",
+      "brandFacts": [],
+      "sources": [],
+      "competitorPackages": [],
+      "campaignVideos": []
+    },
+    {
+      "key": "himitra",
+      "name": "HiMitra",
+      "videos": 16,
+      "category": "REPLACE_WITH_CATEGORY",
+      "product": "REPLACE_WITH_VERIFIED_PRODUCT_DESCRIPTION",
+      "audience": "REPLACE_WITH_INTENDED_AUDIENCE",
+      "brandFacts": [],
+      "sources": [],
+      "competitorPackages": [],
+      "campaignVideos": []
+    }
+  ]
+}
