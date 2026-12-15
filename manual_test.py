@@ -8,6 +8,8 @@ import time
 APP_KEYS = {"hima", "yappr", "blr_connect", "mixmatch", "chat_street", "himitra"}
 RETIRED_APP_KEYS = {"jyotara"}
 FORMATS = {"9x16": "9:16", "1x1": "1:1", "16x9": "16:9"}
+CASTING_REVIEW_QUOTA = ("Casting review is paused because both review providers reached their quota. "
+                        "Run the same test after capacity returns to review the saved image.")
 TEST = "one-per-app-test"
 FULL = "full-100"
 SLOTS_TABLE = """CREATE TABLE IF NOT EXISTS manual_test_scripts(
@@ -60,6 +62,19 @@ def reserve_range(db, date, count):
     raise ValueError("All available video IDs for this date have been reserved.")
 
 
+def resume_casting_reviews(db, day):
+    """Reopen only known quota holds with a saved image job and no video submission."""
+    rows = db.execute("""SELECT s.id,c.id FROM scripts s JOIN clips c ON c.script=s.id
+        JOIN character_sheets h ON h.script=s.id
+        WHERE s.day=? AND s.state='needs_review' AND c.state='quoting' AND c.job IS NULL
+        AND c.note=? AND h.note=? AND h.phase='poll' AND h.job IS NOT NULL AND h.media_id IS NULL""",
+        (day,CASTING_REVIEW_QUOTA,CASTING_REVIEW_QUOTA)).fetchall()
+    for sid,clip in rows:
+        db.execute("UPDATE character_sheets SET owner_clip=NULL,lease=NULL,note=NULL WHERE script=?",(sid,))
+        db.execute("UPDATE clips SET next_check=0,note=NULL WHERE id=?",(clip,))
+        db.execute("UPDATE scripts SET state='queued' WHERE id=?",(sid,))
+
+
 def start(db, brief_path, date, data, *, mode=TEST, languages_for=None, language_options=None):
     if mode not in (TEST, FULL):
         raise ValueError("Unknown manual production mode.")
@@ -70,6 +85,7 @@ def start(db, brief_path, date, data, *, mode=TEST, languages_for=None, language
         db.execute("BEGIN IMMEDIATE")
         run = db.execute("""SELECT r.day,r.mode FROM manual_test_executions e
                             JOIN manual_test_runs r ON e.day=r.day WHERE e.execution_id=?""",(execution,)).fetchone()
+        new_execution = run is None
         if run and run["mode"] != mode:
             raise ValueError("This n8n execution already belongs to another manual run mode.")
         if not run:
@@ -120,6 +136,8 @@ def start(db, brief_path, date, data, *, mode=TEST, languages_for=None, language
             db.execute("INSERT INTO days(day,brief) VALUES(?,?)", (day,json.dumps(cfg, ensure_ascii=False)))
             db.execute("INSERT INTO manual_test_runs(day,mode) VALUES(?,?)", (day,mode))
             db.executemany("INSERT INTO manual_test_scripts(sid,day,slot,app,language) VALUES(?,?,?,?,?)",reservations)
+        if new_execution:
+            resume_casting_reviews(db,day)
         db.execute("INSERT OR IGNORE INTO manual_test_executions VALUES(?,?)", (execution,day))
     slots = scope(db,day,mode)
     keys = list(dict.fromkeys(row["app"] for row in slots))

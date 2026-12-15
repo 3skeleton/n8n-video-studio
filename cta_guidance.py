@@ -6,7 +6,7 @@ from functools import lru_cache
 from pathlib import Path
 
 
-VERSION = "2026-12-05-install-and-payoff"
+VERSION = "connected-story-cta-v2"
 PLAYBOOK = Path(__file__).parent / "references" / "cta-playbook.json"
 LANGUAGES = ("Hindi", "Tamil", "Telugu", "Kannada", "Malayalam", "English")
 # Spoken brand stems accept normal inflections such as ஹைமாவை. Separate the brand
@@ -27,7 +27,7 @@ PAYOFF = {
     "yappr": ("पोस्ट|क्रिएटर|फ़ोटो|फोटो|वीडियो डाल|शेयर करने", "பதிவ|போஸ்ட்|போட்டவர|பகிர்ந்த", "పోస్ట్|పోస్టు|క్రియేట|పెట్టిన", "ಪೋಸ್ಟ್|ಹಾಕಿದ|ಕ್ರಿಯೇಟ", "പോസ്റ്റ|പങ്കിട്ട|പങ്കുവെച്ച|ക്രിയേറ്റ", "post|creator|shared|posted"),
     "blr_connect": ("बेंगलुरु|बेंगलूरु|बैंगलोर|बंगलोर|बंगलुरु|शहर|स्थानीय|इलाके|मोहल्ले", "பெங்களூ|பெங்களூ|உள்ளூர|ஊர|பகுதி", "బెంగళూ|స్థానిక|ఊరి", "ಬೆಂಗಳೂರು|ಇಲ್ಲಿನ|ಸ್ಥಳೀಯ|ಊರು", "ബെംഗളൂ|ബെംഗലൂ|ബാംഗ്ലൂ|നാട്ടുക|നഗര", "bengaluru|bangalore|local|neighbo|new city"),
     "mixmatch": ("लूडो|लुडो|बिंगो|खेल|खिलाड़ी|खिलाडि|बाज़ी|बाजी|गेम", "லூடோ|பிங்கோ|விளையா|ஆட்ட|ஆட", "లూడో|బింగో|ఆట|ఆడ", "ಲೂಡೋ|ಬಿಂಗೋ|ಆಟ|ಆಡು", "ലുഡോ|ലൂഡോ|ബിംഗോ|കളി|കളിക്ക", "ludo|bingo|player|game|playing|opponent|rematch"),
-    "chat_street": ("आसपास|आस-पास|इलाके|पड़ोस|नज़दीक|नजदीक|मोहल्ल|करीब|पास के|दोस्त|दोस्ती", "பகுதி|பக்க|அருக|நண்ப|நட்ப", "చుట్టుపక్క|దగ్గర|ప్రాంత|స్నేహ", "ಸುತ್ತಮುತ್ತ|ಹತ್ತಿರ|ಗೆಳೆ|ಸ್ನೇಹ", "ചുറ്റു|അടുത്ത|നാട്ട|കൂട്ടു|സൗഹൃദ", "nearby|near you|area|local|neighbo|friend"),
+    "chat_street": ("आसपास|आस-पास|इलाके|पड़ोस|नज़दीक|नजदीक|मोहल्ल|करीब|पास के|दोस्त|दोस्ती|भाषा", "பகுதி|பக்க|அருக|நண்ப|நட்ப|மொழி", "చుట్టుపక్క|దగ్గర|ప్రాంత|స్నేహ|భాష", "ಸುತ್ತಮುತ್ತ|ಹತ್ತಿರ|ಗೆಳೆ|ಸ್ನೇಹ|ಭಾಷೆ", "ചുറ്റു|അടുത്ത|നാട്ട|കൂട്ടു|സൗഹൃദ|ഭാഷ", "nearby|near you|area|local|neighbo|friend|language"),
     "himitra": ("शौक|पसंद|दिलचस्पी|नए लोग|नये लोग|क्रिएटर|दोस्त|साथी", "பிடி|விருப்ப|ஆர்வ|புதுசா|நண்ப", "అభిరుచ|ఆసక్తి|ఇష్ట|స్నేహ", "ಆಸಕ್ತಿ|ಹವ್ಯಾಸ|ಇಷ್ಟ|ಗೆಳೆ", "ഇഷ്ട|താൽപര്യ|താല്പര്യ|ഹോബി|സുഹൃ", "hobby|hobbies|interest|friend|creator|new people"),
     "jyotara": ("कुंडली|कुण्डली|ज्योतिष|नक्षत्र|जन्मपत्री", "ஜோதிட|ஜாதக|நட்சத்திர", "జ్యోతిష|జాతక|నక్షత్ర", "ಜ್ಯೋತಿಷ|ಜಾತಕ|ನಕ್ಷತ್ರ", "ജ്യോതിഷ|ജാതക|നക്ഷത്ര", "astrologer|birth chart|kundli|kundali|nakshatra|natal chart"),
 }
@@ -79,6 +79,12 @@ def owner_ctas(app_key, languages):
     return {}
 
 
+def brand_mention(app_key, language, copy):
+    index = LANGUAGES.index(language.strip().title())
+    names = (compact(alias) for alias in BRANDS[app_key][index].split("|"))
+    return next((name for name in names if name in copy), None)
+
+
 def check(app_key, language, cta, *, required_by_language=None):
     expected = (required_by_language or {}).get(language)
     if expected and cta != expected:
@@ -87,8 +93,7 @@ def check(app_key, language, cta, *, required_by_language=None):
         return
     index = LANGUAGES.index(language.strip().title())
     copy = compact(cta)
-    names = [compact(name) for name in BRANDS[app_key][index].split("|")]
-    match = next((name for name in names if name in copy), None)
+    match = brand_mention(app_key, language, copy)
     if not match:
         raise ValueError(f"Name the assigned app in its spoken {language} CTA.")
     remainder = copy.replace(match, "")

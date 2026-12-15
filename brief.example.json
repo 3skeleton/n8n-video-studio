@@ -23,6 +23,9 @@
     {
       "key": "hima",
       "name": "Hima",
+      "creatorPortrait": true,
+      "creatorFraming": "waist-up",
+      "subtitles": false,
       "videos": 18,
       "category": "REPLACE_WITH_CATEGORY",
       "product": "REPLACE_WITH_VERIFIED_PRODUCT_DESCRIPTION",

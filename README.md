@@ -2,7 +2,7 @@
 
 Video Studio turns an app brief into short, localized ads. One n8n workflow coordinates competitor research, script writing, Google Sheets verification, character image generation, video generation, editing, and delivery. A local Python worker manages the queue and editing state.
 
-The worker develops an original hook, feature demonstration, and call to action from the brief and its reference material. It verifies the script rows before requesting character images and video from Higgsfield. HyperFrames assembles the portrait edit with word-timed Roman-script captions, music, a sound effect, and an AI disclosure. The delivery step uploads three aspect ratios to Google Drive and logs costs per video, keeping provider quotes and reported charges distinct.
+The worker develops an original hook, feature demonstration, and call to action from the brief and its reference material. The writer explains the feature through the dialogue and the creator's actions, with phone app interfaces kept off camera. The workflow verifies the script rows before requesting character images and video from Higgsfield. HyperFrames produces a portrait edit with optional word-timed Roman-script captions, music, sound effects, and a bottom-right AI disclosure. The delivery step uploads three aspect ratios to Google Drive and logs costs per video, keeping provider quotes and reported charges distinct.
 
 ## Demo and sample videos
 
@@ -13,7 +13,7 @@ The worker develops an original hook, feature demonstration, and call to action 
 
 | Component | Requirement |
 | --- | --- |
-| Orchestrator | A local n8n instance with the HTTP Request, Code, and MCP Client nodes. The export targets Docker Desktop with the worker on the Windows host. [Workflow import](https://docs.n8n.io/build/manage-workflows/export-and-import.md) · [Docker Desktop networking](https://docs.docker.com/desktop/features/networking/networking-how-tos/) |
+| Orchestrator | A local n8n instance with the HTTP Request, Code, and MCP Client nodes. The export targets Docker Desktop with the worker on the Windows host. Import was verified with n8n 3.4.3. [Workflow import](https://docs.n8n.io/build/manage-workflows/export-and-import.md) · [Docker Desktop networking](https://docs.docker.com/desktop/features/networking/networking-how-tos/) |
 | Worker | Python 3.12 as the locally checked version, plus the dependencies in `requirements.txt`. The worker uses Python's SQLite library. |
 | Renderer | Node.js 22.19 or newer for the pinned HyperFrames package, FFmpeg and FFprobe on PATH, and a Chromium browser available to HyperFrames. [HyperFrames CLI](https://github.com/heygen-com/hyperframes/blob/main/docs/developers/cli.mdx) |
 | Transcription | Install the Windows whisper.cpp release and the `ggml-large-v3-turbo.bin` model. The worker expects `../.tools/whisper/Release/whisper-cli.exe`, its adjacent DLLs, and `../.tools/whisper/ggml-large-v3-turbo.bin` relative to the checkout. The Hindi speech check uses `ggml-small.bin` when available. [whisper.cpp and models](https://github.com/ggml-org/whisper.cpp) |
@@ -51,9 +51,25 @@ To preview from n8n, import [studio-pipeline.json](studio-pipeline.json) into a 
 
 1. In your ignored local `brief.json`, replace the account and script workbook placeholders and fill in approved product facts, sources, and competitor settings. Leave the quota, language list, and app keys consistent with the production mode. Only the configured Google account passes the worker's account check. Supply the private files at the paths listed in [SUBMISSION.md](SUBMISSION.md#private-inputs-for-live-production).
 2. Create a second spreadsheet for costs. Copy `cost-workbook.example.json` to the ignored `cost-workbook.json` and put the spreadsheet ID in it. Create one tab per configured app using its exact `name` and paste [the header row](examples/cost-headers.tsv) into A1. Leave rows 2 onward available for the worker. The Summary dashboard from the original workspace is optional. The workflow's **check-google** mode can set up and verify the script tabs and Drive folders.
-3. Set `OPENAI_API_KEY` through the worker's process environment or the supported local file path described in [.env.example](.env.example). Create Google OAuth and Higgsfield MCP OAuth credentials in your own n8n instance. The Google OAuth client needs the callback URL displayed by n8n and the Google Sheets and Drive APIs enabled. Assign your Google credential to the 36 HTTP Request nodes configured for `googleSheetsOAuth2Api` and your Higgsfield credential to the eight MCP Client nodes configured for `mcpOAuth2Api`. Confirm the OAuth flow can access the two workbooks and create/upload Drive files. [Google OAuth setup in n8n](https://docs.n8n.io/integrations/builtin/credentials/google/oauth-single-service/)
+3. Set `OPENAI_API_KEY` through the worker's process environment or the supported local file path described in [.env.example](.env.example). Create Google OAuth and Higgsfield MCP OAuth credentials in your own n8n instance. The Google OAuth client needs the callback URL displayed by n8n and the Google Sheets and Drive APIs enabled. Assign your Google credential to the 31 HTTP Request nodes configured for `googleSheetsOAuth2Api` and your Higgsfield credential to the eight MCP Client nodes configured for `mcpOAuth2Api`. Confirm the OAuth flow can access the two workbooks and create and upload Drive files. [Google OAuth setup in n8n](https://docs.n8n.io/integrations/builtin/credentials/google/oauth-single-service/)
 4. Verify FFmpeg and FFprobe are found by the worker process. From the checkout run `npx.cmd --no-install hyperframes doctor` and, if the browser is missing, `npx.cmd --no-install hyperframes browser ensure`. Set up the Whisper files at the paths above. Use fresh OAuth credentials and keep their exports out of Git.
 5. Run the imported workflow's manual entry with **Manual run settings → mode** set to `check-google` against your test account. Confirm the intended tabs and Drive folders, then set the manual mode back to `preview` until you approve paid work.
+
+## Character images and video settings
+
+The prompt engineer assigns a new fictional adult presenter, outfit and setting to each ad. It requests one high-quality 4K GPT Image 2.6 reference through Higgsfield. The image reviewer checks the opening action, face, eyes, hands, light and framing before releasing the portrait to the video model. A failed review holds that ad. Check the reason in the worker response before retrying.
+
+Edit the app entry in your local `brief.json` before creating a new batch. The example shows Hima's defaults. These options also work at the top level, with app settings taking precedence.
+
+| Setting | Effect |
+| --- | --- |
+| `creatorPortrait` | `true` requests one 9:16 photograph. Hima uses this by default. Other apps default to a three-view sheet whose first panel supplies the opening portrait. |
+| `creatorFraming` | In single-portrait mode choose `waist-up` for direct dialogue or `full-body` to include the complete figure and floor. |
+| `subtitles` | Hima defaults to `false`. Other apps default to `true`. Disabling captions skips Romanization and preserves speech timing, the closing invitation check and the AI disclosure. |
+
+Image and video resolution are independent. The video request defaults to `720p`. To request native 4K video for a whole new batch, set `"videoResolution": "4k"` at the **top level** of the brief. Check provider support and costs first. The 4K editor checks for a 2160 × 3840 source and holds unexpected dimensions for review. Existing batches retain their saved settings.
+
+To confirm the installed worker version, check `imageDirection` in `/health` for `natural-portrait-v9`. Run the offline tests after updating the worker. Restart it when idle to load new code.
 
 ## Run after approving generation costs
 
@@ -61,7 +77,7 @@ To preview from n8n, import [studio-pipeline.json](studio-pipeline.json) into a 
 | --- | --- |
 | **From Run studio manually** with `one-per-app-test` | Writes one Hindi script and makes one ad for each of the six apps. With the checkout's unchanged schedules disabled, use this manual mode for the small live test. |
 | **From Generate 100 videos** | The imported copy disables this trigger. To use it, enable that node in the editor, leave the workflow unpublished, and select it from the editor's Execute menu. The manual branch writes 100 scripts, verifies them in Sheets, and generates 100 ads. |
-| **Scheduled production** | Configure `videosPerDay` in the local brief to match the desired live limit. The two schedule triggers are disabled in this copy. Enable both and publish only if you intend to schedule daily production at 09:00 Asia/Kolkata and consume queued tasks every minute. |
+| **Scheduled production** | Keep the test and full-run triggers disabled and the workflow unpublished during submission review. Before any future scheduling, review the intended trigger and run mode in your own instance. The local brief's `videosPerDay` caps the daily production route. |
 
 Manual production modes release their own batches after Sheets verification. The example's `videosPerDay: 0` is a limit for the daily production route. Use `preview` for a cost-free test.
 
@@ -75,11 +91,11 @@ Watch n8n execution progress. A casting or dialogue quality issue may hold an in
 
 ## What was verified
 
-The submission was prepared from the saved workspace export. The graph, Git file list, and worker's health and preview handlers were verified offline. The script novelty tests use a synthetic reference instead of production material. Run the 11 offline tests from the checkout with the following commands.
+The sanitized export imported into an isolated, offline n8n 3.4.3 database as one inactive workflow with 126 nodes, unchanged wiring, zero credentials and zero executions. The worker's health and preview handlers can be checked without external services. The tests use synthetic reference data. Run them from the checkout.
 
 ```powershell
 python -B -m unittest discover -s tests
 python -B -m unittest discover -s ops
 ```
 
-The Docker engine was unavailable for comparing the saved export with the deployed n8n graph. A fresh n8n import, Docker-to-worker connection, live account binding, and paid run from this submission remain unverified. The bundled source targets the Windows worker environment described above.
+Execution of the imported workflow, Docker-to-worker access from a new install, fresh OAuth bindings and paid image or video quality remain unverified for this release. The bundled source targets the Windows worker environment described above.

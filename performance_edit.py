@@ -327,7 +327,7 @@ def speech_windows(clip, words, duration, release):
     return windows
 
 
-def cut_timeline(clips,all_words,folder,closing_counts=None,hold=CTA_HOLD):
+def cut_timeline(clips,all_words,folder,closing_counts=None,hold=CTA_HOLD,scale=1):
     pieces=[];captions=[];at=0.
     for shot,(clip,words) in enumerate(zip(clips,all_words)):
         duration = editor.inspect_media(clip)
@@ -339,7 +339,7 @@ def cut_timeline(clips,all_words,folder,closing_counts=None,hold=CTA_HOLD):
             end = min(duration, math.ceil(end / FRAME) * FRAME)
             length = end-start
             piece=folder/f"cut-{len(pieces)}.mp4"
-            ff("-ss",f"{start:.4f}","-i",clip,"-t",f"{length:.4f}","-vf","scale=720:1280,setsar=1,fps=24","-af","aresample=48000","-c:v","libx264","-threads",3,"-preset","veryfast","-crf",17,"-c:a","aac","-ar",48000,"-ac",2,piece)
+            ff("-ss",f"{start:.4f}","-i",clip,"-t",f"{length:.4f}","-vf",f"scale={720*scale}:{1280*scale},setsar=1,fps=24","-af","aresample=48000","-c:v","libx264","-threads",3,"-preset","veryfast","-crf",17,"-c:a","aac","-ar",48000,"-ac",2,piece)
             pieces.append((piece,length,shot))
             captions.extend([w,at+max(0,a-start),at+min(length,b-start)] for w,a,b in group)
             at+=length
@@ -360,7 +360,7 @@ def cut_timeline(clips,all_words,folder,closing_counts=None,hold=CTA_HOLD):
         ff("-filter_complex_threads",2,*args,"-filter_complex",";".join(graph),"-map",f"[{prev}]","-map","[audio]","-t",f"{clock:.5f}","-c:v","libx264","-threads",3,"-preset","veryfast","-crf",17,"-c:a","aac",target)
     return captions,at
 
-def composition(folder,words,duration,language="Tamil",closing_count=0,*,latin_script=False,opening=None):
+def composition(folder,words,duration,language="Tamil",closing_count=0,*,latin_script=False,opening=None,scale=1):
     spans=[];anim=[];groups=[];current=[]
     hook, hook_animation = performance_sound.opening_layer(opening)
     audio_src = "verified-mix.m4a" if opening else "performance.mp4"
@@ -392,6 +392,10 @@ def composition(folder,words,duration,language="Tamil",closing_count=0,*,latin_s
     <audio id="speech" class="clip" src="{audio_src}" data-start="0" data-duration="{duration:.4f}" data-track-index="1"></audio>
     {hook}<style>.caption{{z-index:2}}</style>{''.join(spans)}</div>
     <script>window.__timelines=window.__timelines||{{}};const tl=gsap.timeline({{paused:true}});{hook_animation}{''.join(anim)}window.__timelines.master=tl;</script></body></html>'''
+    if scale==3:
+        html=html.replace("width:720px;height:1280px","width:2160px;height:3840px")
+        html=html.replace('data-width="720" data-height="1280"','data-width="2160" data-height="3840"')
+        html=html.replace("font-size:38px","font-size:114px").replace("padding:5px 14px 10px","padding:15px 42px 30px")
     (folder/"index.html").write_text(html,encoding="utf-8")
     shutil.copyfile(creative_references.caption_font("English" if latin_script else language),folder/"caption.ttf")
     shutil.copyfile(editor.ROOT/"node_modules/gsap/dist/gsap.min.js",folder/"gsap.min.js")
@@ -460,10 +464,10 @@ def disclosure_asset():
         frame.replace(asset)
     return asset
 
-def stamp_canvas(project,portrait,fmt,duration,label):
+def stamp_canvas(project,portrait,fmt,duration,label,scale=1):
     """Package the edited portrait in this frame, using the same HyperFrames label at its own bottom right."""
     project.mkdir()
-    width,height=DELIVERY_SIZES[fmt]
+    width,height=(n*scale for n in DELIVERY_SIZES[fmt])
     picture="[0:v]setsar=1[out]" if fmt=="9x16" else canvas_graph(width,height)
     graph=picture+f";[out][1:v]overlay=x=W-w-{round(.03*width)}:y=H-h-{round(.03*height)}:format=auto,format=yuv420p[final]"
     output=project/f"final-{fmt}.mp4"
@@ -474,6 +478,12 @@ def stamp_canvas(project,portrait,fmt,duration,label):
 
 def render(folder,script,language,review,*,published=False,hold=CTA_HOLD,static_disclosure=False,romanize=None):
     clips=[folder/f"scene-{i+1}.mp4" for i in range(len(script["scenes"]))]
+    scale=3 if script.get("videoResolution")=="4k" or (folder.parent/"native-4k").exists() else 1
+    if scale==3:
+        for clip in clips:
+            dimensions=subprocess.check_output(["ffprobe","-v","error","-select_streams","v:0","-show_entries","stream=width,height","-of","csv=p=0",str(clip)],text=True).strip()
+            if dimensions!="2160,3840":
+                raise ReviewNeeded("Expected a native 2160x3840 portrait, received "+dimensions)
     check_raw(clips,folder,review)
     for i,source in enumerate(clips):
         manifest=folder/(source.stem+"-audio-edit.json")
@@ -494,7 +504,12 @@ def render(folder,script,language,review,*,published=False,hold=CTA_HOLD,static_
     master=folder/"final-9x16.mp4"
     receipt=folder/"hyperframes-export.json"
     inputs={"layout":"bottom-right-v1","sources":[fingerprint(p) for p in clips],"language":language,"captions":words}
-    if language.strip().casefold() not in {"tamil","english"}:
+    if scale==3:
+        inputs["resolution"]="4k"
+    visible = script.get("subtitles") is not False
+    if not visible:
+        inputs["subtitles"]=False
+    if visible and language.strip().casefold() not in {"tamil","english"}:
         inputs["captionFont"]=fingerprint(creative_references.caption_font(language))
     saved=json.loads(receipt.read_text("utf-8")) if receipt.exists() else {}
     def already_exported():
@@ -507,30 +522,34 @@ def render(folder,script,language,review,*,published=False,hold=CTA_HOLD,static_
     opening = performance_sound.opening_plan(folder, fingerprint(raw_opening))
     inputs["soundDesign"] = {"version":performance_sound.VERSION,"opening":opening,"scoreTitle":script.get("title","")}
     inputs["closingPolicy"] = {"version":1, "cta":script.get("cta"), "holdSeconds":hold}
-    try:
-        heard_words=roman_subtitles.reviewed_words(clips,words)
-    except roman_subtitles.CaptionError as error:
-        raise ReviewNeeded(str(error)) from error
-    inputs.update(editPolicy="continuous-performance-v2",subtitleLanguage=language,subtitleScript="Latin",
-                  subtitleVersion=roman_subtitles.VERSION,spokenForms=heard_words,appName=script.get("appName"),
-                  captionFont=fingerprint(creative_references.caption_font("English")))
+    inputs.update(editPolicy="continuous-performance-v2",appName=script.get("appName"))
     roman_file = folder/roman_subtitles.RECEIPT
-    if roman_file.is_file():
-        inputs["romanSubtitleReceipt"] = fingerprint(roman_file)
+    if visible:
+        try:
+            heard_words=roman_subtitles.reviewed_words(clips,words)
+        except roman_subtitles.CaptionError as error:
+            raise ReviewNeeded(str(error)) from error
+        inputs.update(subtitleLanguage=language,subtitleScript="Latin",
+                      subtitleVersion=roman_subtitles.VERSION,spokenForms=heard_words,
+                      captionFont=fingerprint(creative_references.caption_font("English")))
+        if roman_file.is_file():
+            inputs["romanSubtitleReceipt"] = fingerprint(roman_file)
     if already_exported():return master
     with tempfile.TemporaryDirectory(dir=folder,prefix="edit-") as d:
         tmp=Path(d)
-        cues,duration=cut_timeline(clips,words,tmp,closing_counts,hold)
-        try:
-            captions, closing_words = roman_subtitles.caption_track(
-                folder, script, language, cues, sum(closing_counts), romanize, spoken=heard_words)
-        except roman_subtitles.CaptionError as error:
-            raise ReviewNeeded(str(error)) from error
-        if roman_file.is_file():
-            inputs["romanSubtitleReceipt"] = fingerprint(roman_file)
+        cues,duration=cut_timeline(clips,words,tmp,closing_counts,hold,scale)
+        captions, closing_words = [], 0
+        if visible:
+            try:
+                captions, closing_words = roman_subtitles.caption_track(
+                    folder, script, language, cues, sum(closing_counts), romanize, spoken=heard_words)
+            except roman_subtitles.CaptionError as error:
+                raise ReviewNeeded(str(error)) from error
+            if roman_file.is_file():
+                inputs["romanSubtitleReceipt"] = fingerprint(roman_file)
         performance_sound.prepare_opening(tmp,raw_opening,opening,ff,editor.inspect_media)
         mix, sound_receipt = performance_sound.sound_mix(tmp,script,cues,duration,opening)
-        composition(tmp,captions,duration,language,closing_words,latin_script=True,opening=opening)
+        composition(tmp,captions,duration,language,closing_words,latin_script=True,opening=opening,scale=scale)
         editor.hyper(tmp,"lint")
         portrait=tmp/"edited-portrait.mp4"
         composed=tmp/"composed.mp4"
@@ -539,9 +558,12 @@ def render(folder,script,language,review,*,published=False,hold=CTA_HOLD,static_
         ff("-i",composed,"-i",mix,"-map","0:v:0","-map","1:a:0","-c","copy","-movflags","+faststart",portrait)
         encoded=editor.inspect_media(portrait)
         if abs(encoded-duration)>.25:raise ValueError("Master duration mismatch.")
-        if static_disclosure:
+        if static_disclosure or scale==3:
             badge=disclosure_asset()
-            outputs={fmt:stamp_canvas(tmp/fmt,portrait,fmt,encoded,badge) for fmt in FORMATS}
+            if scale==3:
+                ff("-i",badge,"-vf","scale=iw*3:ih*3:flags=lanczos",tmp/"label.png")
+                badge=tmp/"label.png"
+            outputs={fmt:stamp_canvas(tmp/fmt,portrait,fmt,encoded,badge,scale) for fmt in FORMATS}
         else:
             outputs={fmt:finish_canvas(tmp/fmt,portrait,fmt,encoded) for fmt in FORMATS}
         verified_audio = audio_hash(mix)

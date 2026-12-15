@@ -5,7 +5,7 @@ import json
 from pathlib import Path
 import tempfile
 
-from write_story_review import atomic_json, run_codex
+from write_story_review import CodexUsageLimit, atomic_json, run_codex
 
 
 CHECKS = ("panelContinuity", "castAndWardrobe", "photographicRealism", "portraitFraming", "cleanImage",
@@ -35,8 +35,10 @@ INSTRUCTION = (
     "Judge apparent adult casting and visible details only; never identify "
     "a real person, estimate an exact age, or infer language, religion or ethnicity from appearance. "
     "photographicRealism: face, visible anatomy, object geometry, texture and light read as a plausible photograph. "
-    "Natural skin variation, asymmetry, phone-camera grain, an ordinary location or differences of taste are fine. "
-    "portraitFraming: image 2 shows the same front-facing lead as the opening panel, with visible eyes and a "
+    "Look for visibly mismatched gaze, glassy duplicate highlights, a melted or pinched mouth, waxy smoothing "
+    "and texture or shadows that disconnect the face from the room. Judge only what is visible at this scale. "
+    "Natural skin variation, asymmetry, an ordinary location or differences of taste are fine. "
+    "portraitFraming: image 2 shows the same lead and opening camera angle as the first panel, with a readable face and a "
     "complete usable head, no collage seam or neighboring panel, adequate focus and comfortable framing. "
     "cleanImage: each panel and the portrait have only the intended lead, without legible promotional text, "
     "stray lettering, subtitles, logos, watermarks or fake interfaces. Pass checks on observable production "
@@ -51,8 +53,8 @@ INSTRUCTION = (
 
 WIDE_OPENING_REVIEW = (
     "This ad uses the scripted wide opening. Assess visible composition, without guessing the physical lens used. "
-    "For portraitFraming use the approved scene's eyeline in this wide opening. The lead may look down or "
-    "toward the script's prop when her face is recognizable. Require a medium-wide or wider start with her "
+    "For portraitFraming use the approved scene's eyeline in this wide opening. A side profile may be required to see an action "
+    "or reflection. The lead may look down or toward the script's prop when her face is recognizable. Require a medium-wide or wider start with her "
     "head, the working hands, and enough setting to establish the location. A prop whose silhouette helps the "
     "hook should fit the frame. For a large prop, check that the contact point and enough of the object to "
     "identify it remain visible even if some of the object reaches past the crop. "
@@ -61,6 +63,17 @@ WIDE_OPENING_REVIEW = (
     "details, a practical light source, believable depth and no severe wide-angle distortion. Check that the "
     "starting action and setting still read in image 2. A generic portrait backdrop or missing hook prop fails."
 )
+
+FIRST_FRAME_REVIEW = (
+    "Use approvedFirstFrame as the still-picture contract. For portraitFraming, verify the exact hook state and "
+    "its visible evidence: key prop pose and placement and, where it drives the hook, which practical source is on "
+    "or off and which surface shows the light. A matching costume or environment cannot substitute for a missing "
+    "hook cue. Judge castAndWardrobe by the visible identity, outfit and set. Put failed checks and their visible "
+    "cause first in the reason so the next review can target the defect."
+)
+
+class ReviewQuotaUnavailable(RuntimeError):
+    """Both configured review routes explicitly refused the request for quota."""
 
 
 def read_image(path):
@@ -90,13 +103,14 @@ def check_response(verdict):
     return {"approved":all(checks.values()), "checks":checks, "reason":" ".join(reason.split())}
 
 
-def review_casting(script,language,sheet_path,portrait_path,cfg,day,slot,call_model,references=(),pages=(),*,wide_opening=False):
+def review_casting(script,language,sheet_path,portrait_path,cfg,day,slot,call_model,references=(),pages=(),*,
+                   wide_opening=False,opening_frame=None):
     # Bound each model input while covering the full archive. Each group's exact input is cached.
     groups=[pages[i:i+3] for i in range(0,len(pages),3)] or [[]]
     subscriptions=[]
     for i,group in enumerate(groups):
         verdict=review_group(script,language,sheet_path,portrait_path,cfg,day,slot,call_model,
-                             references if i==0 else (),group,wide_opening=wide_opening)
+                             references if i==0 else (),group,wide_opening=wide_opening,opening_frame=opening_frame)
         if verdict["engine"]=="Codex (signed-in)":
             subscriptions.append(verdict["digest"])
         if not verdict["approved"]:
@@ -104,7 +118,8 @@ def review_casting(script,language,sheet_path,portrait_path,cfg,day,slot,call_mo
     return {**verdict,"subscriptionDigests":subscriptions}
 
 
-def review_group(script, language, sheet_path, portrait_path, cfg, day, slot, call_model, references, pages,*,wide_opening=False):
+def review_group(script, language, sheet_path, portrait_path, cfg, day, slot, call_model, references, pages,*,
+                 wide_opening=False,opening_frame=None):
     paths = [Path(sheet_path), Path(portrait_path), *references, *(p for p,_ in pages)]
     images = [read_image(p) for p in paths]
     model = cfg.get("reviewModel") or cfg.get("promptModel") or cfg.get("researchModel") or "gpt-5-mini"
@@ -116,9 +131,22 @@ def review_group(script, language, sheet_path, portrait_path, cfg, day, slot, ca
              "thisVideoDesign":design, "individualPreviousViews":len(references),
              "occupiedPanelsPerArchivePage":[count for _,count in pages]}
     instruction = INSTRUCTION
-    if wide_opening:
+    single = script.get("creatorPortrait", script.get("appKey") == "hima")
+    if single:
+        instruction=instruction.replace("a generated three-panel casting sheet","a single full-resolution portrait duplicated for the animation input")
+        instruction+="\nThis job uses a single image. All panel checks refer to the two copies of the same portrait. Check fingers, eye detail, focus and natural skin. Fail for visible smearing, heavy noise or glow."
+        if script.get("creatorFraming") == "full-body":
+            instruction+=" Require a readable face, full head, both hands, both shoes and visible floor below them. Check realistic weight and proportion."
+    if opening_frame:
+        brief.pop("continuity")
+        brief.pop("action")
+        brief["approvedFirstFrame"] = opening_frame
+    if wide_opening and not single:
         instruction += "\n" + WIDE_OPENING_REVIEW
-        brief.update(storySituation=script.get("creativePremise",""),visualHook=script.get("openingAction",""))
+        if not opening_frame:
+            brief.update(storySituation=script.get("creativePremise",""),visualHook=script.get("openingAction",""))
+    if opening_frame:
+        instruction += "\n" + FIRST_FRAME_REVIEW
     inputs = [model, instruction, SCHEMA, brief, [hashlib.sha256(data).hexdigest() for data,_ in images]]
     digest = hashlib.sha256(json.dumps(inputs,sort_keys=True,ensure_ascii=False).encode("utf-8")).hexdigest()
     receipt = paths[0].parent / ("casting-review-" + digest + ".json")
@@ -145,8 +173,13 @@ def review_group(script, language, sheet_path, portrait_path, cfg, day, slot, ca
     except ValueError as exc:
         if not any(code in str(exc) for code in ("insufficient_quota","credit_balance_exhausted")):
             raise
-        with tempfile.TemporaryDirectory(prefix="studio-casting-review-",ignore_cleanup_errors=True) as temp:
-            raw = run_codex(instruction,brief,SCHEMA,Path(temp),paths)
+        try:
+            with tempfile.TemporaryDirectory(prefix="studio-casting-review-",ignore_cleanup_errors=True) as temp:
+                raw = run_codex(instruction,brief,SCHEMA,Path(temp),paths)
+        except CodexUsageLimit:
+            # Both reviewers returned definite quota denials; no response is pending.
+            claim.unlink(missing_ok=True)
+            raise ReviewQuotaUnavailable() from None
         engine = "Codex (signed-in)"
     verdict = {**check_response(raw), "engine":engine, "digest":digest}
     atomic_json(receipt,verdict)

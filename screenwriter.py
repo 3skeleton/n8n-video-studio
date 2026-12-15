@@ -1,14 +1,16 @@
 """Studio screenwriter instructions and lossless dialogue review in Fountain format."""
 import hashlib
 from pathlib import Path
+import re
 import tempfile
 from urllib.parse import urlsplit
 
 import creative_references
+import cta_guidance
 
 
 SKILL = Path(__file__).resolve().parent / "skills" / "studio-screenwriter" / "SKILL.md"
-VERSION = "ad-analyzer-writing-v1"
+VERSION = "connected-story-v7"
 HOOK_TYPES = ("question", "story", "curiosity", "problem", "before and after",
               "direct statement", "negative", "statistic", "social proof")
 TEST_VARIABLES = ("hook", "benefit framing", "audience framing", "CTA framing")
@@ -48,6 +50,26 @@ def single_line(text):
 
 class InvalidCreativeTest(ValueError):
     """The writing draft has an unusable or unsupported creative test."""
+
+
+class InvalidStory(ValueError):
+    """The spoken draft is missing a beat of the story."""
+
+
+def check_studio_visual(scene):
+    """The automatic writer cannot plan edits that depend on an absent capture."""
+    if re.search(r"\btest[- ]account\b|\b(?:genuine|actual|real|authentic)\s+"
+                 r"(?:[\w-]+\s+){0,5}(?:capture|footage|gameplay|screen recording)\b|"
+                 r"\b(?:in[- ]app|app|screen|gameplay)\s+(?:insert|cutaway|capture)\b",
+                 scene["visual"], re.IGNORECASE):
+        raise InvalidStory("No app recording was supplied for this automatic script. Show app use through the lead's physical actions and dialogue in the live-action shot.")
+
+
+def check_brand_integration(app_key, language, middle):
+    if app_key in cta_guidance.BRANDS and not cta_guidance.brand_mention(
+        app_key, language, cta_guidance.compact(middle)
+    ):
+        raise InvalidStory(f"Name the app in the spoken {language} story as the lead uses its feature.")
 
 
 def research_brief(report):

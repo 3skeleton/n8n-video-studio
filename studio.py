@@ -90,6 +90,7 @@ def app_batches(cfg):
     batches = []
     start = 1
     for app in apps:
+        prompt_engineer.production_options(cfg, app)
         for offset in range(0,app["videos"],10):
             batches.append((app,start+offset,min(10,app["videos"]-offset)))
         start += app["videos"]
@@ -265,12 +266,14 @@ def story_middle(script):
     hook = compact(script["hook"])
     cta = compact(script["cta"])
     if not hook or not cta or not dialogue.startswith(hook + " ") or not dialogue.endswith(" " + cta):
-        raise ValueError("Spoken dialogue must open with the exact hook and end with the exact CTA.")
+        raise screenwriter.InvalidStory("Spoken dialogue must open with the exact hook and end with the exact CTA.")
     middle = dialogue[len(hook):len(dialogue)-len(cta)].strip()
     if not any(char.isalpha() for char in middle):
-        raise ValueError("Add a spoken story between the hook and CTA.")
-    if "featureProofLine" in script and compact(script["featureProofLine"]) not in middle:
-        raise ValueError("The spoken story must contain the line demonstrating the app feature.")
+        raise screenwriter.InvalidStory("Add a spoken story between the hook and CTA.")
+    if "featureProofLine" in script:
+        proof = compact(script["featureProofLine"])
+        if not proof or proof not in middle:
+            raise screenwriter.InvalidStory("Quote the line demonstrating the app feature from the spoken story.")
     return middle
 
 def analyze_script_guide(data):
@@ -360,16 +363,28 @@ def write_scripts(data):
     batches = app_batches(cfg)
     if type(batch) is not int or not 0 <= batch < len(batches):
         return _write_scripts(data)
-    key = batches[batch][0]["key"]
+    app = batches[batch][0]
+    key = app["key"]
     draft = OUT/day/"writer-drafts"/f"{key}.json"
+    corrections_file = OUT/day/"review-feedback"/f"writer-rejections-batch-{batch}.json"
+    corrections = json.loads(corrections_file.read_text("utf-8")) if corrections_file.is_file() else []
+    if data.get("writerCorrection"):
+        corrections.append(str(data["writerCorrection"])[:500])
     for attempt in range(3):
+        if corrections:
+            data = {**data, "writerCorrection":"\n".join(corrections[-6:])}
         before = draft.stat().st_mtime_ns if draft.is_file() else None
         try:
             return _write_scripts(data)
-        except (script_novelty.DuplicateConcept, screenwriter.InvalidCreativeTest) as exc:
+        except (script_novelty.DuplicateConcept, screenwriter.InvalidCreativeTest, screenwriter.InvalidStory) as exc:
+            correction = str(exc)[:500]
+            # Keep the rejected premise even when the n8n run ends after this attempt.
+            corrections = [item for item in corrections if item != correction][-5:] + [correction]
+            save(corrections_file, corrections)
             if attempt == 2:
-                raise
-            data = {**data, "writerCorrection":str(exc)}
+                name = app.get("name") or "Studio"
+                raise ValueError(f"{name} writing batch {batch + 1} needs a new draft. {correction} "
+                                 "Retry the same run to continue with the saved feedback.") from exc
         except ValueError as exc:
             if not manual_test.is_scoped(cfg):
                 raise
@@ -404,6 +419,8 @@ def _write_scripts(data):
                   "scriptLanguages":languages, "count":count, "scenesPerVideo":cfg["scenesPerVideo"],
                   "secondsPerScene":cfg["secondsPerScene"], "filmsInScriptOrder":examples,
                   "timingInScriptOrder":[house_ads.timing_brief(lang,cfg["secondsPerScene"]) for lang in languages],
+                  "wardrobeSuggestionsInScriptOrder":[prompt_engineer.wardrobe_style(day,f"{day}-{slot:03d}")
+                                                     for slot in range(start,start+count)],
                   "currentCtaGuidance":cta_guidance.for_app(app["key"],languages)}
         app_research=(research_report or {}).get("byApp",{}).get(app["key"],{}) if app["key"] else (research_report or {})
         creative_brief=screenwriter.research_brief(app_research)
@@ -420,12 +437,16 @@ def _write_scripts(data):
             "The assigned films show performance quality, pacing and product clarity. Invent a fresh situation, "
             "spoken opening, and first visible action for every slot across all apps and languages. Describe the "
             "real-life incident and its payoff, hook meaning and visible first action in concise English for the archive. "
-            "Whole scenes must fit the supplied word budgets. Write the title, speaker, hook, spoken lines and CTA "
-            "in the assigned native script. Return sceneHeading and visual as production directions, "
+            "Whole scenes must fit the supplied word budgets. Use conversational words for the hook, spoken lines and CTA. "
+            "Keep the title, speaker and dialogue in the assigned writing system. Return sceneHeading and visual as production directions, "
             "creativePremise, castBrief and continuity as specific shootable notes, and featureProofLine as "
             "an exact quote from the spoken middle. Use the complete hook and CTA verbatim at the start and end. "
             "Create a new title, body and feature demonstration whenever a source recurs. "
             "Keep sourceUrls empty; the studio attaches the source and product provenance after validation.")
+        if data.get("writerCorrection"):
+            instructions += (" Use requiredWriterRevision as feedback on rejected drafts. If a draft repeats an older ad, "
+                             "replace its opening action, triggering incident and payoff together. "
+                             "Preserve the assigned language, verified product capability and required CTA.")
         feedback = OUT/day/"review-feedback"/f"{app['key']}.json"
         if cfg.get("allowReviewWriterFallback") and feedback.is_file():
             correction = json.loads(feedback.read_text("utf-8"))
@@ -433,26 +454,14 @@ def _write_scripts(data):
                 prompt["correction"] = correction["failedCheck"]
         cta_feedback = OUT/day/"review-feedback"/f"cta-batch-{batch}.json"
         editable = cfg.get("reviewDraftEdits") is True and cfg["videosPerDay"] == 0 and cfg.get("allowReviewWriterFallback") is True
-        required_ctas = {}
         if manual_test.is_scoped(cfg):
             instructions += (" Cast an original woman creator aged 25, 26 or 27 as the lead. "
                 "Tie her original opening action to the new incident within the timing budget. "
                 "For a single-performer take, let her quote the other side of the exchange when needed. "
                 "Choose a complete current CTA that follows the feature shown. Leave time for the final word "
                 "at conversational speed and keep the same voice and room tone for the ending.")
-            if cfg.get("onePerAppTest"):
-                instructions += " Aim for 20 to 23 Hindi spoken words in this test ad."
-            required_ctas = cta_guidance.owner_ctas(app["key"],languages)
-            if required_ctas:
-                prompt["requiredSpokenCTAsByLanguage"] = required_ctas
-                instructions += (" For every slot whose assigned language appears in requiredSpokenCTAsByLanguage, "
-                                 "use that language's exact line as the CTA and the last words of the take. Use the "
-                                 "assigned language's current CTA guidance for all other slots.")
-        if manual_test.is_scoped(cfg) and set(languages) == {"Hindi"}:
-            choices = [required_ctas["Hindi"]] if "Hindi" in required_ctas else prompt["currentCtaGuidance"]["examples"]["Hindi"]
-            schema = obj({**schema["properties"],"cta":{"type":"string","enum":choices}})
-            instructions += (" Choose a complete CTA verbatim from the schema. Build the hook and middle around "
-                             "that invitation. End the spoken scene with it verbatim.")
+            if cfg.get("onePerAppTest") and set(languages) == {"Hindi"}:
+                instructions += " Aim for 20 to 27 conversational Hindi words within the timing budget."
         revision = reviewed_batch(OUT/day,batch,start,count,digest) if editable and not data.get("writerCorrection") else None
         if revision is None:
             scripts,writer = review_writer(cfg,day,start,count,instructions,prompt,
@@ -474,7 +483,7 @@ def _write_scripts(data):
         corrections = []
         for slot, (script, language) in enumerate(zip(scripts, languages), start):
             try:
-                cta_guidance.check(app["key"], language, script["cta"],required_by_language=required_ctas)
+                cta_guidance.check(app["key"], language, script["cta"])
                 house_ads.check_timing(script, language, cfg["secondsPerScene"])
             except ValueError as error:
                 corrections.append({"slot":slot, "language":language, "previousCTA":script["cta"], "correction":str(error)})
@@ -485,20 +494,23 @@ def _write_scripts(data):
         prepared = []
         for slot,s in enumerate(scripts,start):
             s["story"]=story_middle(s)
-            if not s["featureProofLine"].strip() or not s["castBrief"].strip():
-                raise ValueError("Include the demonstrated feature and the lead performer in the production copy.")
+            language=languages[slot-start]
+            screenwriter.check_brand_integration(app["key"], language, s["story"])
+            if not s["castBrief"].strip():
+                raise ValueError("Include the lead performer in the production copy.")
             s.update(ctaGuidanceVersion=cta_guidance.VERSION, mainFeature=s["featureProofLine"],
                      writerReferenceEdition=film_writer.EDITION, writerLibraryDigest=digest)
-            language=languages[slot-start]
             creative_references.check_app_brand(app["key"], language, s)
             s["houseReference"] = examples[slot-start]
             for shot in s["scenes"]:
                 screenwriter.check_scene(shot,language)
+                screenwriter.check_studio_visual(shot)
             for field in [s["title"],s["hook"],s["cta"],*(x["spoken"] for x in s["scenes"])]:
                 creative_references.check_language(field,language)
             if not all(s.get(k,"").strip() for k in ("painPoint","emotion","continuity")) or any(creative_references.DESIGN_COPY.search(x) for x in [s["continuity"],*(c["visual"] for c in s["scenes"])]):
                 raise ValueError("A script needs a specific pain point, emotion and clean, consistent staging.")
             s.update(language=language,editProfile="performance-v2")
+            s.update(prompt_engineer.production_options(cfg, app))
             if cfg.get("allowReviewWriterFallback"):
                 s["reviewWriter"] = writer
             title=s["title"].strip().casefold()
@@ -511,8 +523,7 @@ def _write_scripts(data):
                 raise ValueError(f"Use exactly {cfg['scenesPerVideo']} scene(s) for this ad.")
             selected = examples[slot-start]
             s["sourceUrls"] = [f"{selected['referenceApp']}/{selected['file']}", *source_urls]
-            screenwriter.attach_test(s,s.get("creativeTest"),creative_brief,
-                                     fixed_cta=language in required_ctas or manual_test.is_scoped(cfg) and language=="Hindi")
+            screenwriter.attach_test(s,s.get("creativeTest"),creative_brief)
             if any(not v["spoken"].strip() or not v["visual"].strip() for v in s["scenes"]):
                 raise ValueError("Empty scene in writer response")
             if cfg.get("referenceEdition"):
@@ -551,6 +562,9 @@ def prepare_script_sync(data):
     if "batch" in data:
         day=data["day"];cfg,_=day_state(day)
         scope={"days":[day],"app":app_batches(cfg)[data["batch"]][0]["key"],"batch":data["batch"]}
+    elif "day" in data:
+        day_state(data["day"])
+        scope={"days":[data["day"]]}
     else:
         latest=DB.execute("SELECT max(substr(day,1,10)) FROM scripts").fetchone()[0]
         date=data.get("date") or latest
@@ -800,7 +814,10 @@ def check_selected_originality(data, row, script, cfg):
 def direct_cast_scene(data,row,cache,script,pos,language,seconds,name,body_sha):
     with LOCK:
         reserved=cast_history.assigned(DB,row["sid"],body_sha)
-        audience={"reserved":reserved} if reserved else {"retiredDesigns":cast_history.context(DB,row["sid"],script)}
+        audience={"reserved":reserved} if reserved else {
+            "retiredDesigns":cast_history.context(DB,row["sid"],script),
+            "wardrobeStyle":prompt_engineer.wardrobe_style(row["day"],row["sid"]),
+        }
     def directions(context):
         return prompt_engineer.directions(script,pos,language,seconds,row["slot"],name,casting=context)
     instruction,packet,paths,digest=directions(audience)
@@ -867,7 +884,8 @@ def engineer_prompt(data):
             if engine == "Codex (signed-in)":
                 DB.execute("INSERT OR IGNORE INTO model_usage VALUES(?,?,?,?,?,NULL)",
                            ("director-"+cid+"-"+digest, row["day"], row["slot"], "prompt_subscription", engine))
-            casting = character_sheet.next_step(DB,fresh,data,body_sha,prompt_engineer.character_sheet_prompt(script,language))
+            casting = character_sheet.next_step(DB,fresh,data,body_sha,
+                                                prompt_engineer.character_sheet_prompt(script,language,notes["openingFrame"]))
             if casting["kind"]!="video":
                 return casting
             args = omni_video_args(cfg, final_prompt, casting["media"])
@@ -879,7 +897,7 @@ def engineer_prompt(data):
 
 def omni_video_args(cfg, prompt, media):
     return {"params":{"model":model_omni, "mode":"image-to-video", "medias":[{"role":"start_image","value":media}],
-                      "duration":cfg["secondsPerScene"], "resolution":"720p", "aspect_ratio":cfg["aspectRatio"],
+                      "duration":cfg["secondsPerScene"], "resolution":cfg.get("videoResolution","720p"), "aspect_ratio":cfg["aspectRatio"],
                       "count":1, "prompt":prompt}}
 
 
@@ -1102,11 +1120,14 @@ def character_callback(event,data):
                     pages=cast_history.contact_pages(OUT,archive,ffmpeg)
                     verdict=casting_review.review_casting(script,script.get("language",cfg["language"]),folder/"character-sheet.jpg",
                                                          portrait,cfg,row["day"],row["slot"],model,refs,pages,
-                                                         wide_opening=ref["prompt"].startswith(prompt_engineer.IMAGE_PROMPT_OPENING))
+                                                         wide_opening=ref["prompt"].startswith(prompt_engineer.IMAGE_PROMPT_OPENING),
+                                                         opening_frame=prompt_engineer.image_prompt_first_frame(ref["prompt"]))
                 except Exception as error:
                     with LOCK, DB:
                         prompt_source(data)
-                        return character_sheet.hold(DB,row["sid"],data,"Casting review could not finish: "+str(error)[:350])
+                        reason = (manual_test.CASTING_REVIEW_QUOTA if isinstance(error, casting_review.ReviewQuotaUnavailable)
+                                  else "Casting review could not finish: "+str(error)[:350])
+                        return character_sheet.hold(DB,row["sid"],data,reason)
     with LOCK, DB:
         row = prompt_source(data)
         for digest in (verdict or {}).get("subscriptionDigests",[]):

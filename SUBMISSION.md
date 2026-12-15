@@ -1,6 +1,6 @@
 # Submission inventory
 
-Upload only the contents of this folder. The workspace and the existing `n8n-video-studio` directory are the working originals. Neither was a Git repository when inspected. This folder has an allowlist-style `.gitignore`; paths outside the list below are excluded, including any private files supplied locally for a run.
+This private repository contains the 60 paths listed below. The workflow, worker, editing code, tests and example configuration are included. Keep credentials, campaign inputs and generated media outside the checkout or in the ignored local paths below.
 
 ## Ready to include
 
@@ -67,7 +67,7 @@ video_drive.py
 write_story_review.py
 ```
 
-The export includes the complete 141-node graph. The submission copy removes 44 saved node credential references and its instance-specific workflow ID, clears the initial run choice to `preview`, and disables both schedule triggers. The saved workspace export had no pinned data.
+The export includes the complete 126-node graph read from the paused local n8n workflow. The submission removes 39 saved credential bindings, the instance-specific workflow ID and the time-based wait node's webhook ID. It sets the initial run choice to `preview` and disables both schedule triggers. The deployed workflow had no pinned data.
 
 ## Excluded
 
@@ -78,7 +78,7 @@ The export includes the complete 141-node graph. The submission copy removes 44 
 | Original `n8n-video-studio/README.md` | Contains live workbook and local workflow references. The submission has a standalone README. |
 | `n8n-video-studio/references/**`, `n8n-video-studio/skills/ad-analyzer/**` and `n8n-video-studio/samples/**` | Supplied research, campaign materials, private ads and excerpts, source frames, custom watchlists, or a third-party adaptation. The inputs needed at runtime are listed below. |
 | `n8n-video-studio/deliveries/**`, SQLite files and sidecars, log files, and provider receipts | Historical scripts, cost data, signed URLs, Google Drive IDs, media, and local job state. |
-| Original media files and archives, including MP4, MOV, WAV, ZIP, and Whisper model weights | Large or private assets. The workspace scan found 33 media, model, or archive files at least 50 MiB. The largest was about 1.51 GiB. |
+| Original media files and archives, including MP4, MOV, WAV, ZIP, and Whisper model weights | Large or private assets. Share reviewed demos and samples separately through Drive. |
 | `.tools/**`, `.tool-cache/**`, virtual environments, `node_modules/**`, and Python caches | Reproducible dependencies, binaries, and local caches. The included Noto fonts retain their OFL notices. |
 | Workspace `tmp/**`, `output/**`, `outputs/**`, edit directories, sibling projects, and any other path absent from the allowlist | Local work outside the submission. Unused material from the vendored marketing skills is also excluded. |
 
@@ -98,13 +98,13 @@ Use this list to provision a clone over an approved channel. Keep the original p
 | `skills/ad-analyzer/SKILL.md`, `skills/ad-analyzer/references/innovfix-competitors.json`, and its referenced evidence CSV | Studio research guidance and the competitor watchlist. The competitive ads extractor in the editing user's local Codex skill directory is optional. |
 | `../.tools/whisper/Release/` and `../.tools/whisper/ggml-large-v3-turbo.bin` | External Whisper binary, its DLLs, and model weights. See the README for setup. |
 
-## Before approving upload
+## Before sharing or running a live batch
 
-1. Review the exact file list above and confirm the destination account or organization, repository name, **Private** visibility, and allowed collaborators.
+1. Review the included files, repository visibility and allowed collaborators.
 2. Decide who can receive the private production inputs. Verify that the demo recording and sample video links work for the intended reviewers. Keep Drive sharing limited to those reviewers.
 3. Replace the two Drive placeholders only with approved links. A demo recording should avoid showing credential fields, private sheet rows, or provider account details.
 4. Rotate any provider credential previously shared in chat. Connect replacement credentials inside n8n or through the local worker environment.
-5. Confirm the intended n8n export matches the workflow on your PC once Docker is available. Import into a separate inactive workflow and verify the preview before authorizing a paid test.
+5. Import the sanitized snapshot into a separate inactive n8n workflow. Verify its free preview and the new instance's Google and Higgsfield connections before authorizing a paid test.
 
-The Google Drive demo links remain placeholders. This preparation made no paid requests and performed no GitHub operations.
+The Google Drive demo links remain placeholders.
 

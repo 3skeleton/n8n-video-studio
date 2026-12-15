@@ -27,7 +27,8 @@ def init(db):
 
 
 def image_args(prompt):
-    return {"params":{"model":MODEL,"aspect_ratio":"3:2","resolution":IMAGE_RESOLUTION,"quality":IMAGE_QUALITY,
+    aspect = "9:16" if prompt.startswith("Single 9:16 creator portrait.") else "3:2"
+    return {"params":{"model":MODEL,"aspect_ratio":aspect,"resolution":IMAGE_RESOLUTION,"quality":IMAGE_QUALITY,
                       "output_format":"jpeg","count":1,"prompt":prompt}}
 
 
@@ -40,12 +41,22 @@ def extract_portrait(sheet, portrait):
     info = json.loads(subprocess.check_output([binary("ffprobe"),"-v","error","-select_streams","v:0",
         "-show_entries","stream=width,height,codec_name","-of","json",str(sheet)],timeout=20))["streams"][0]
     w,h = info["width"],info["height"]
+    if info["codec_name"]=="mjpeg" and w>=2160 and h>=3840 and abs(w/h-9/16)<.002:
+        shutil.copyfile(sheet,portrait)
+        return
     if info["codec_name"] not in ("png","mjpeg","webp") or not (1.4 < w/h < 1.6 and 720 <= h <= 4096):
         raise ValueError("Expected a landscape 3:2 casting sheet with three portrait panels.")
-    # Crop inside the left panel, avoiding possible seam pixels. Center the 9:16 frame vertically.
-    unit = min((w//3-4)//9, h//16)
+    # The generated divider can sit left of the requested one-third mark.
+    panel_width = w // 3
+    left = max(2, panel_width // 128)
+    right = panel_width - max(4, panel_width // 16)
+    nominal_unit = min(panel_width // 9, h // 16)
+    unit = min((right - left) // 9, nominal_unit)
     width,height = 9*unit,16*unit
-    crop = f"crop={width}:{height}:{(w//3-width)//2}:{(h-height)//2}:exact=1"
+    x = left + (right - left - width) // 2
+    # Keep the top of the intended portrait so overhead cues survive the inset.
+    y = (h - 16 * nominal_unit) // 2
+    crop = f"crop={width}:{height}:{x}:{y}:exact=1"
     temp = portrait.with_suffix(".part.jpg")
     subprocess.run([binary("ffmpeg"),"-v","error","-y","-i",str(sheet),"-vf",crop,
                     "-frames:v","1","-q:v","2",str(temp)],check=True,timeout=40,capture_output=True)

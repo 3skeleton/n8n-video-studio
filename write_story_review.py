@@ -71,6 +71,10 @@ def load_briefs(cfg, research, exclude_day=None):
     return briefs, histories, packets
 
 
+class CodexUsageLimit(RuntimeError):
+    """The signed-in service explicitly refused the request before a response."""
+
+
 def run_codex(instructions, payload, schema, temp, frame_paths=(), *, web_search=False):
     executable = shutil.which("codex")
     if not executable:
@@ -89,6 +93,8 @@ def run_codex(instructions, payload, schema, temp, frame_paths=(), *, web_search
     )
     if result.returncode or not response_file.is_file():
         errors = result.stderr.decode("utf-8", errors="replace")
+        if "you've hit your usage limit" in errors.casefold().replace("’", "'"):
+            raise CodexUsageLimit("The signed-in Codex account reached its usage limit.")
         summary = [s[:400] for s in errors.splitlines() if re.search(r"error|failed", s, re.I)]
         raise RuntimeError("Codex text writer failed: " + " ".join(summary[-2:]))
     return read_json(response_file)
@@ -98,13 +104,13 @@ def write_batch(studio, cfg, packets, temp, history, feedback=None):
     instructions = screenwriter.instructions() + (
         " Create two Hindi production scripts per supplied app with its two assigned films in order. "
         "Use the named app's product facts and currentCtaGuidance. Apply each slot's timing budget. "
-        "Title, hook, middle, CTA, featureProofLine and speaker must use colloquial Hindi in Devanagari. "
+        "Write the hook, middle and CTA the way the lead would speak to a friend in everyday Hindi. "
+        "Write title, hook, middle, CTA, featureProofLine and speaker in Devanagari. "
         "featureProofLine is an exact quote from the middle. State each scene's location and time, "
         "its cast and one observable action. Copy the assigned filename verbatim to researchRecord. "
         "Use the reference films for craft. Invent a different story, spoken hook and opening action "
         "for each slot across apps and languages. Describe creativePremise, hookMeaning and openingAction "
-        "in plain English so the studio can compare their meaning with earlier ads. "
-        "Use any requiredSpokenCTAsByLanguage line verbatim.")
+        "in plain English so the studio can compare their meaning with earlier ads.")
     fields = {name:{"type":"string"} for name in (*COPY_FIELDS, *script_novelty.EXTRA_FIELDS, "sceneHeading", "speaker")}
     fields["creativeTest"] = screenwriter.TEST_SCHEMA
     schema = studio.obj({"scripts":{"type":"array","items":studio.obj(fields)}})
@@ -130,8 +136,12 @@ def validate(studio, cfg, briefs, histories, raw, house_references=None, *, cta_
         script = {field: draft[field].strip() for field in COPY_FIELDS}
         script.update({field:draft[field].strip() for field in script_novelty.EXTRA_FIELDS if field in draft})
         key = script["appKey"]
-        required_ctas = cta_guidance.owner_ctas(key,["Hindi"]) if creative_briefs is not None else {}
+        required_ctas = {}
         if cta_version == cta_guidance.VERSION:
+            cta_guidance.check(key,"Hindi",script["cta"])
+        elif cta_version == "2026-12-05-install-and-payoff":
+            if creative_briefs is not None:
+                required_ctas = cta_guidance.owner_ctas(key,["Hindi"])
             cta_guidance.check(key,"Hindi",script["cta"],required_by_language=required_ctas)
         guide = briefs[key]
         if guide.get("edition") == film_writer.EDITION:
@@ -146,6 +156,8 @@ def validate(studio, cfg, briefs, histories, raw, house_references=None, *, cta_
                           writerLibraryDigest=guide["guideDigest"], mainFeature=script["featureProofLine"],
                           ctaGuidanceVersion=cta_version,sourceUrls=[example["referenceApp"]+"/"+example["file"], *guide["urls"]])
             script["story"] = studio.story_middle(script)
+            if cta_version == cta_guidance.VERSION:
+                screenwriter.check_brand_integration(key, "Hindi", script["story"])
             creative_references.check_language(script["title"], "Hindi")
             creative_references.check_language(scene["spoken"], "Hindi")
             creative_references.check_app_brand(key,"Hindi",script)
@@ -263,7 +275,6 @@ def main():
             packets.append({"appKey":name, "name":app["name"], "productFacts":app["brandFacts"],
                             "product":app["product"], "currentCtaGuidance":cta_guidance.for_app(name,["Hindi"]),
                             "competitorAdAnalysis":screenwriter.research_brief(reports.get(name,{})),
-                            "requiredSpokenCTAsByLanguage":cta_guidance.owner_ctas(name,["Hindi"]),
                             "timing":house_ads.timing_brief("Hindi",cfg["secondsPerScene"]), "filmsInScriptOrder":refs})
         guide_hashes = {key:value["guideDigest"] for key,value in briefs.items()}
     else:
@@ -307,7 +318,7 @@ def main():
                 try:
                     scripts = validate(studio, cfg, briefs, histories, edited, receipt.get("houseReferences"),
                                        cta_version=receipt.get("ctaGuidanceVersion"),creative_briefs=receipt.get("creativeBriefs"))
-                except screenwriter.InvalidCreativeTest as exc:
+                except (screenwriter.InvalidCreativeTest, screenwriter.InvalidStory) as exc:
                     if existing or edits.exists() or attempt == 2:
                         raise
                     feedback = str(exc)

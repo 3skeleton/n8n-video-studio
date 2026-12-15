@@ -64,8 +64,8 @@
       "type": "n8n-nodes-base.scheduleTrigger",
       "typeVersion": 1.2,
       "position": [
-        -112,
-        -208
+        -256,
+        -272
       ],
       "notes": "Manual selection runs the one-per-app test. When published, the original 9 a.m. India rule follows daily production settings.",
       "disabled": true
@@ -187,7 +187,7 @@
       "typeVersion": 4.2,
       "position": [
         1184,
-        1344
+        1120
       ]
     },
     {
@@ -894,7 +894,7 @@
     {
       "parameters": {
         "method": "POST",
-        "url": "={{ $('Start or resume 100 videos').isExecuted ? 'http://host.docker.internal:5688/full/claim' : ($('Start one video per app').isExecuted ? 'http://host.docker.internal:5688/test/claim' : (\"http://host.docker.internal:5688/claim\")) }}",
+        "url": "={{ $('Start or resume 100 videos').isExecuted ? 'http://host.docker.internal:5688/full/claim' : ($('Start one video per app').isExecuted ? 'http://host.docker.internal:5688/test/claim' : ($json.mode === 'selected-review' ? 'http://host.docker.internal:5688/claim-selected' : 'http://host.docker.internal:5688/claim')) }}",
         "sendHeaders": true,
         "headerParameters": {
           "parameters": [
@@ -906,7 +906,7 @@
         },
         "sendBody": true,
         "specifyBody": "json",
-        "jsonBody": "={{ $('Start or resume 100 videos').isExecuted ? {day:$('Start or resume 100 videos').first().json.day} : ($('Start one video per app').isExecuted ? {day:$('Start one video per app').first().json.day} : ({})) }}",
+        "jsonBody": "={{ $('Start or resume 100 videos').isExecuted ? {day:$('Start or resume 100 videos').first().json.day} : ($('Start one video per app').isExecuted ? {day:$('Start one video per app').first().json.day} : ($json.mode === 'selected-review' ? {selectedBatch:'2026-12-04-hindi-seven'} : {})) }}",
         "options": {
           "batching": {
             "batch": {
@@ -1710,27 +1710,27 @@
       "typeVersion": 3.4,
       "position": [
         384,
-        -100
+        -96
       ]
     },
     {
       "parameters": {
         "mode": "expression",
         "numberOutputs": 7,
-        "output": "={{ ({preview:0, production:1, 'check-google':2, 'preview-app':3, 'sync-scripts':4, 'one-per-app-test':6})[$json.mode] ?? 5 }}"
+        "output": "={{ ({preview:0, production:1, 'check-google':2, 'preview-app':3, 'selected-review':4, 'one-per-app-test':6})[$json.mode] ?? 5 }}"
       },
       "id": "d961ee77-4176-5083-9325-067a39f42269",
       "name": "Select studio mode",
       "type": "n8n-nodes-base.switch",
       "typeVersion": 3.2,
       "position": [
-        400,
-        -320
+        448,
+        -624
       ]
     },
     {
       "parameters": {
-        "errorMessage": "Choose sync-scripts, preview, check-google, preview-app, or production."
+        "errorMessage": "Choose preview, check-google, preview-app, or production in Manual run settings."
       },
       "id": "07443ca9-b532-59be-a0b3-0f5af7fdd490",
       "name": "Unknown studio mode",
@@ -1817,18 +1817,47 @@
     },
     {
       "parameters": {
-        "content": "## Video Studio\nRun **From Run studio manually** for a free preview. Follow the submission README to configure credentials and private references. Keep the workflow unpublished. The two scheduled trigger nodes are disabled in this copy. Paid runs require explicit selection and cost approval.",
+        "content": "## Video Studio\nRun **From Run studio manually** for a free preview. The two timed triggers are disabled in this import. See README.md for the local worker and live setup.",
         "height": 270,
         "width": 555,
-        "color": 5
+        "color": 7
       },
       "id": "a477ae77-e32c-5e8a-8f04-19cda9dd530e",
       "name": "Studio controls",
       "type": "n8n-nodes-base.stickyNote",
       "typeVersion": 1,
       "position": [
-        -512,
-        -752
+        -560,
+        -1504
+      ]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "http://host.docker.internal:5688/scripts/analyze-pdf",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "X-Studio-Client",
+              "value": "n8n"
+            }
+          ]
+        },
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ {day: $json.day, batch: $json.batches} }}",
+        "options": {
+          "timeout": 1200000
+        }
+      },
+      "id": "6743360a-4deb-53de-b1aa-eb1a4a3f1d2a",
+      "name": "Analyze the app campaign PDF",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        1184,
+        1120
       ]
     },
     {
@@ -1888,40 +1917,6 @@
       "position": [
         4096,
         576
-      ]
-    },
-    {
-      "parameters": {
-        "conditions": {
-          "options": {
-            "caseSensitive": true,
-            "leftValue": "",
-            "typeValidation": "strict",
-            "version": 2
-          },
-          "conditions": [
-            {
-              "id": "4b85bde2-75db-50bc-b826-fe3483bbd1cc",
-              "leftValue": "={{ $json.delivered }}",
-              "rightValue": "",
-              "operator": {
-                "type": "boolean",
-                "operation": "true",
-                "singleValue": true
-              }
-            }
-          ],
-          "combinator": "and"
-        },
-        "options": {}
-      },
-      "id": "79516fb9-6e23-56cb-9beb-13cf599d607d",
-      "name": "Are all formats delivered?",
-      "type": "n8n-nodes-base.if",
-      "typeVersion": 2.2,
-      "position": [
-        4192,
-        1904
       ]
     },
     {
@@ -2083,367 +2078,6 @@
     },
     {
       "parameters": {
-        "url": "https://www.googleapis.com/drive/v3/about?fields=user(emailAddress)",
-        "authentication": "predefinedCredentialType",
-        "nodeCredentialType": "googleSheetsOAuth2Api",
-        "options": {}
-      },
-      "id": "721ce441-02ad-50a6-a835-de2bfcc4f772",
-      "name": "Read the script sync Google account",
-      "type": "n8n-nodes-base.httpRequest",
-      "typeVersion": 4.2,
-      "position": [
-        784,
-        -800
-      ]
-    },
-    {
-      "parameters": {
-        "method": "POST",
-        "url": "http://host.docker.internal:5688/google/account",
-        "sendHeaders": true,
-        "headerParameters": {
-          "parameters": [
-            {
-              "name": "X-Studio-Client",
-              "value": "n8n"
-            }
-          ]
-        },
-        "sendBody": true,
-        "specifyBody": "json",
-        "jsonBody": "={{ $json }}",
-        "options": {}
-      },
-      "id": "419db8c9-d6e6-5d20-a33e-e2e4fd1de597",
-      "name": "Verify script sync account",
-      "type": "n8n-nodes-base.httpRequest",
-      "typeVersion": 4.2,
-      "position": [
-        1040,
-        -800
-      ]
-    },
-    {
-      "parameters": {
-        "method": "POST",
-        "url": "http://host.docker.internal:5688/sheets/sync-start",
-        "sendHeaders": true,
-        "headerParameters": {
-          "parameters": [
-            {
-              "name": "X-Studio-Client",
-              "value": "n8n"
-            }
-          ]
-        },
-        "sendBody": true,
-        "specifyBody": "json",
-        "jsonBody": "={{ $json.batch === undefined ? {} : {day:$json.day,batch:$json.batch} }}",
-        "options": {}
-      },
-      "id": "ece359d8-e477-597b-a529-69254e8301ec",
-      "name": "Select saved scripts to sync",
-      "type": "n8n-nodes-base.httpRequest",
-      "typeVersion": 4.2,
-      "position": [
-        1040,
-        2800
-      ]
-    },
-    {
-      "parameters": {
-        "conditions": {
-          "options": {
-            "caseSensitive": true,
-            "leftValue": "",
-            "typeValidation": "strict",
-            "version": 2
-          },
-          "conditions": [
-            {
-              "id": "4b85bde2-75db-50bc-b826-fe3483bbd1cc",
-              "leftValue": "={{ $json.hasScripts }}",
-              "rightValue": "",
-              "operator": {
-                "type": "boolean",
-                "operation": "true",
-                "singleValue": true
-              }
-            }
-          ],
-          "combinator": "and"
-        },
-        "options": {}
-      },
-      "id": "69c89d8e-d51b-52e3-a58c-9d4cc48f97a1",
-      "name": "Are there saved scripts?",
-      "type": "n8n-nodes-base.if",
-      "typeVersion": 2.2,
-      "position": [
-        1280,
-        2800
-      ]
-    },
-    {
-      "parameters": {
-        "url": "={{ $json.metadataUrl }}",
-        "authentication": "predefinedCredentialType",
-        "nodeCredentialType": "googleSheetsOAuth2Api",
-        "options": {}
-      },
-      "id": "948d74dd-39df-5998-a58d-8a2cb798508b",
-      "name": "Read script sync layout",
-      "type": "n8n-nodes-base.httpRequest",
-      "typeVersion": 4.2,
-      "position": [
-        1520,
-        2704
-      ]
-    },
-    {
-      "parameters": {
-        "method": "POST",
-        "url": "http://host.docker.internal:5688/sheets/sync-inspect",
-        "sendHeaders": true,
-        "headerParameters": {
-          "parameters": [
-            {
-              "name": "X-Studio-Client",
-              "value": "n8n"
-            }
-          ]
-        },
-        "sendBody": true,
-        "specifyBody": "json",
-        "jsonBody": "={{ {scope:$('Select saved scripts to sync').item.json.scope,metadata:$json} }}",
-        "options": {}
-      },
-      "id": "8c798618-951f-5949-9744-d9201872bda7",
-      "name": "Find existing script ranges",
-      "type": "n8n-nodes-base.httpRequest",
-      "typeVersion": 4.2,
-      "position": [
-        1760,
-        2704
-      ]
-    },
-    {
-      "parameters": {
-        "url": "={{ $json.readUrl }}",
-        "authentication": "predefinedCredentialType",
-        "nodeCredentialType": "googleSheetsOAuth2Api",
-        "options": {}
-      },
-      "id": "9be254e6-b3a5-591c-9513-0bdad6e2c8e2",
-      "name": "Read existing script rows",
-      "type": "n8n-nodes-base.httpRequest",
-      "typeVersion": 4.2,
-      "position": [
-        2000,
-        2704
-      ]
-    },
-    {
-      "parameters": {
-        "method": "POST",
-        "url": "http://host.docker.internal:5688/sheets/sync-write",
-        "sendHeaders": true,
-        "headerParameters": {
-          "parameters": [
-            {
-              "name": "X-Studio-Client",
-              "value": "n8n"
-            }
-          ]
-        },
-        "sendBody": true,
-        "specifyBody": "json",
-        "jsonBody": "={{ {scope:$('Select saved scripts to sync').item.json.scope,metadata:$('Read script sync layout').item.json,readback:$json} }}",
-        "options": {}
-      },
-      "id": "b270ac5d-587c-5346-af12-5fff5e5bdd4f",
-      "name": "Match scripts by ID",
-      "type": "n8n-nodes-base.httpRequest",
-      "typeVersion": 4.2,
-      "position": [
-        2240,
-        2704
-      ]
-    },
-    {
-      "parameters": {
-        "conditions": {
-          "options": {
-            "caseSensitive": true,
-            "leftValue": "",
-            "typeValidation": "strict",
-            "version": 2
-          },
-          "conditions": [
-            {
-              "id": "4b85bde2-75db-50bc-b826-fe3483bbd1cc",
-              "leftValue": "={{ $json.needsWrite }}",
-              "rightValue": "",
-              "operator": {
-                "type": "boolean",
-                "operation": "true",
-                "singleValue": true
-              }
-            }
-          ],
-          "combinator": "and"
-        },
-        "options": {}
-      },
-      "id": "e65b6a72-3acb-54b0-b774-6a46ba100ace",
-      "name": "Do saved script rows need updating?",
-      "type": "n8n-nodes-base.if",
-      "typeVersion": 2.2,
-      "position": [
-        2480,
-        2704
-      ]
-    },
-    {
-      "parameters": {
-        "method": "POST",
-        "url": "={{ $json.writeUrl }}",
-        "authentication": "predefinedCredentialType",
-        "nodeCredentialType": "googleSheetsOAuth2Api",
-        "sendBody": true,
-        "specifyBody": "json",
-        "jsonBody": "={{ $json.body }}",
-        "options": {}
-      },
-      "id": "6deca79e-294e-5fde-934a-11d8634d14b2",
-      "name": "Update the app script rows",
-      "type": "n8n-nodes-base.httpRequest",
-      "typeVersion": 4.2,
-      "position": [
-        2720,
-        2608
-      ]
-    },
-    {
-      "parameters": {
-        "url": "={{ $('Match scripts by ID').item.json.readUrl }}",
-        "authentication": "predefinedCredentialType",
-        "nodeCredentialType": "googleSheetsOAuth2Api",
-        "options": {}
-      },
-      "id": "e352e8ec-d209-570a-b5b5-63050e810170",
-      "name": "Read synced script rows",
-      "type": "n8n-nodes-base.httpRequest",
-      "typeVersion": 4.2,
-      "position": [
-        2960,
-        2704
-      ]
-    },
-    {
-      "parameters": {
-        "method": "POST",
-        "url": "http://host.docker.internal:5688/sheets/sync-confirm",
-        "sendHeaders": true,
-        "headerParameters": {
-          "parameters": [
-            {
-              "name": "X-Studio-Client",
-              "value": "n8n"
-            }
-          ]
-        },
-        "sendBody": true,
-        "specifyBody": "json",
-        "jsonBody": "={{ {scope:$('Select saved scripts to sync').item.json.scope,readback:$json} }}",
-        "options": {}
-      },
-      "id": "9a5a0398-7c00-5e64-a6ac-16044b0e9abf",
-      "name": "Verify saved script contents",
-      "type": "n8n-nodes-base.httpRequest",
-      "typeVersion": 4.2,
-      "position": [
-        3200,
-        2704
-      ]
-    },
-    {
-      "parameters": {
-        "conditions": {
-          "options": {
-            "caseSensitive": true,
-            "leftValue": "",
-            "typeValidation": "strict",
-            "version": 2
-          },
-          "conditions": [
-            {
-              "id": "4b85bde2-75db-50bc-b826-fe3483bbd1cc",
-              "leftValue": "={{ $json.continueWriting }}",
-              "rightValue": "",
-              "operator": {
-                "type": "boolean",
-                "operation": "true",
-                "singleValue": true
-              }
-            }
-          ],
-          "combinator": "and"
-        },
-        "options": {}
-      },
-      "id": "04983034-189b-5bdb-be38-1d46e134706a",
-      "name": "Resume the writing loop?",
-      "type": "n8n-nodes-base.if",
-      "typeVersion": 2.2,
-      "position": [
-        3440,
-        2800
-      ]
-    },
-    {
-      "parameters": {},
-      "id": "6ceae5b2-4cbf-5010-8f49-3c41916757df",
-      "name": "Scripts are up to date",
-      "type": "n8n-nodes-base.noOp",
-      "typeVersion": 1,
-      "position": [
-        3680,
-        2896
-      ]
-    },
-    {
-      "parameters": {
-        "method": "POST",
-        "url": "http://host.docker.internal:5688/scripts/analyze-pdf",
-        "sendHeaders": true,
-        "headerParameters": {
-          "parameters": [
-            {
-              "name": "X-Studio-Client",
-              "value": "n8n"
-            }
-          ]
-        },
-        "sendBody": true,
-        "specifyBody": "json",
-        "jsonBody": "={{ {day: $json.day, batch: $json.batches} }}",
-        "options": {
-          "timeout": 1200000
-        }
-      },
-      "id": "6743360a-4deb-53de-b1aa-eb1a4a3f1d2a",
-      "name": "Analyze the app campaign PDF",
-      "type": "n8n-nodes-base.httpRequest",
-      "typeVersion": 4.2,
-      "position": [
-        1184,
-        1120
-      ]
-    },
-    {
-      "parameters": {
         "method": "POST",
         "url": "http://host.docker.internal:5688/prompt-engineer",
         "sendHeaders": true,
@@ -2515,14 +2149,6 @@
       ]
     },
     {
-      "name": "Start one video per app",
-      "id": "91e1b3b0-a1c1-5c8e-9a90-ec6c289b682d",
-      "position": [
-        1216,
-        560
-      ],
-      "type": "n8n-nodes-base.httpRequest",
-      "typeVersion": 4.2,
       "parameters": {
         "method": "POST",
         "url": "http://host.docker.internal:5688/test/start",
@@ -2541,17 +2167,17 @@
         "options": {
           "timeout": 60000
         }
-      }
+      },
+      "name": "Start one video per app",
+      "id": "91e1b3b0-a1c1-5c8e-9a90-ec6c289b682d",
+      "position": [
+        1216,
+        560
+      ],
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2
     },
     {
-      "name": "Continue the app test?",
-      "id": "d731ab96-63d9-53e4-9b52-f5875b10fbe1",
-      "position": [
-        5888,
-        1152
-      ],
-      "type": "n8n-nodes-base.if",
-      "typeVersion": 2.2,
       "parameters": {
         "conditions": {
           "options": {
@@ -2576,17 +2202,17 @@
         },
         "options": {}
       },
+      "name": "Continue the app test?",
+      "id": "d731ab96-63d9-53e4-9b52-f5875b10fbe1",
+      "position": [
+        5888,
+        1152
+      ],
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
       "notes": "Continue only the scoped test or the scoped 100-video run started by this execution."
     },
     {
-      "name": "Read app test progress",
-      "id": "ef7c6779-d81b-5703-90ce-2de4a8700471",
-      "position": [
-        6112,
-        1152
-      ],
-      "type": "n8n-nodes-base.httpRequest",
-      "typeVersion": 4.2,
       "parameters": {
         "method": "POST",
         "url": "http://host.docker.internal:5688/test/status",
@@ -2605,9 +2231,22 @@
         "options": {
           "timeout": 60000
         }
-      }
+      },
+      "name": "Read app test progress",
+      "id": "ef7c6779-d81b-5703-90ce-2de4a8700471",
+      "position": [
+        6112,
+        1152
+      ],
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2
     },
     {
+      "parameters": {
+        "mode": "expression",
+        "numberOutputs": 3,
+        "output": "={{ $json.progress === 'complete' ? 0 : ($json.progress === 'waiting' && $runIndex < 2500 ? 1 : 2) }}"
+      },
       "name": "Check app test delivery status",
       "id": "b93e7f16-8685-576c-b588-d72b50ba0dee",
       "position": [
@@ -2615,14 +2254,10 @@
         1152
       ],
       "type": "n8n-nodes-base.switch",
-      "typeVersion": 3.2,
-      "parameters": {
-        "mode": "expression",
-        "numberOutputs": 3,
-        "output": "={{ $json.progress === 'complete' ? 0 : ($json.progress === 'waiting' && $runIndex < 2500 ? 1 : 2) }}"
-      }
+      "typeVersion": 3.2
     },
     {
+      "parameters": {},
       "name": "App test videos delivered",
       "id": "f9dd0ac5-d7e0-59be-8c4a-68968f93e77a",
       "position": [
@@ -2630,10 +2265,12 @@
         944
       ],
       "type": "n8n-nodes-base.noOp",
-      "typeVersion": 1,
-      "parameters": {}
+      "typeVersion": 1
     },
     {
+      "parameters": {
+        "amount": "={{ Math.min(40, Math.max(1, Number($json.retryAfterSeconds) || 1)) }}"
+      },
       "name": "Wait for the next test task",
       "id": "32f216b5-2cc9-5702-b627-9df5b56c08d8",
       "position": [
@@ -2641,14 +2278,12 @@
         1152
       ],
       "type": "n8n-nodes-base.wait",
-      "typeVersion": 1.1,
-      "parameters": {
-        "resume": "timeInterval",
-        "amount": "={{ Math.min(40, Math.max(1, Number($json.retryAfterSeconds) || 1)) }}",
-        "unit": "seconds"
-      }
+      "typeVersion": 1.1
     },
     {
+      "parameters": {
+        "errorMessage": "={{ $json.progress === 'attention' ? ($json.reason || 'Review the one-per-app test status.') : 'The test reached its polling limit. Inspect the saved progress and resume this batch.' }}"
+      },
       "name": "App test needs attention",
       "id": "57a89850-820e-579d-98b9-3cc2db35bed3",
       "position": [
@@ -2656,10 +2291,7 @@
         1376
       ],
       "type": "n8n-nodes-base.stopAndError",
-      "typeVersion": 1,
-      "parameters": {
-        "errorMessage": "={{ $json.progress === 'attention' ? ($json.reason || 'Review the one-per-app test status.') : 'The test reached its polling limit. Inspect the saved progress and resume this batch.' }}"
-      }
+      "typeVersion": 1
     },
     {
       "parameters": {
@@ -2741,7 +2373,7 @@
       "type": "n8n-nodes-base.httpRequest",
       "typeVersion": 4.2,
       "position": [
-        392,
+        400,
         -1008
       ]
     },
@@ -2768,19 +2400,11 @@
       "type": "n8n-nodes-base.httpRequest",
       "typeVersion": 4.2,
       "position": [
-        636,
+        640,
         -1008
       ]
     },
     {
-      "name": "Start or resume 100 videos",
-      "id": "07958446-d8fe-55e8-a9b4-5661458170b8",
-      "position": [
-        912,
-        -1008
-      ],
-      "type": "n8n-nodes-base.httpRequest",
-      "typeVersion": 4.2,
       "parameters": {
         "method": "POST",
         "url": "http://host.docker.internal:5688/full/start",
@@ -2799,7 +2423,15 @@
         "options": {
           "timeout": 60000
         }
-      }
+      },
+      "name": "Start or resume 100 videos",
+      "id": "07958446-d8fe-55e8-a9b4-5661458170b8",
+      "position": [
+        912,
+        -1008
+      ],
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2
     },
     {
       "parameters": {
@@ -2831,19 +2463,11 @@
       "type": "n8n-nodes-base.if",
       "typeVersion": 2.2,
       "position": [
-        6104,
+        6112,
         1152
       ]
     },
     {
-      "name": "Read 100-video delivery progress",
-      "id": "0722e739-df74-57de-878e-44bea97afac1",
-      "position": [
-        6344,
-        744
-      ],
-      "type": "n8n-nodes-base.httpRequest",
-      "typeVersion": 4.2,
       "parameters": {
         "method": "POST",
         "url": "http://host.docker.internal:5688/full/status",
@@ -2862,71 +2486,71 @@
         "options": {
           "timeout": 60000
         }
-      }
+      },
+      "name": "Read 100-video delivery progress",
+      "id": "0722e739-df74-57de-878e-44bea97afac1",
+      "position": [
+        6352,
+        752
+      ],
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2
     },
     {
-      "name": "Check 100-video delivery status",
-      "id": "8e8d1e87-4235-581e-b4ea-02fc3e583bfb",
-      "position": [
-        6584,
-        744
-      ],
-      "type": "n8n-nodes-base.switch",
-      "typeVersion": 3.2,
       "parameters": {
         "mode": "expression",
         "numberOutputs": 3,
         "output": "={{ $json.progress === 'complete' && Number($json.deliveredCount) === 100 && Number($json.assetCount) === 300 && Number($json.costRows) === 100 ? 0 : ($json.progress === 'waiting' && $runIndex < 25000 ? 1 : 2) }}"
-      }
+      },
+      "name": "Check 100-video delivery status",
+      "id": "8e8d1e87-4235-581e-b4ea-02fc3e583bfb",
+      "position": [
+        6592,
+        752
+      ],
+      "type": "n8n-nodes-base.switch",
+      "typeVersion": 3.2
     },
     {
+      "parameters": {},
       "name": "100 videos delivered",
       "id": "40295763-749a-5e60-8011-696f07f046a2",
       "position": [
-        6824,
-        552
+        6832,
+        560
       ],
       "type": "n8n-nodes-base.noOp",
-      "typeVersion": 1,
-      "parameters": {}
+      "typeVersion": 1
     },
     {
+      "parameters": {
+        "errorMessage": "={{ $json.progress === 'attention' ? ($json.reason || 'Review the 100-video batch.') : 'The 100-video run stopped before all 300 files and 100 cost rows were verified. Inspect its saved progress and resume the same batch.' }}"
+      },
       "name": "100-video batch needs attention",
       "id": "30ab3104-d89b-54c6-8922-a1738ec4e351",
       "position": [
-        6824,
+        6832,
         848
       ],
       "type": "n8n-nodes-base.stopAndError",
-      "typeVersion": 1,
-      "parameters": {
-        "errorMessage": "={{ $json.progress === 'attention' ? ($json.reason || 'Review the 100-video batch.') : 'The 100-video run stopped before all 300 files and 100 cost rows were verified. Inspect its saved progress and resume the same batch.' }}"
-      }
+      "typeVersion": 1
     },
     {
-      "id": "3dd6101a-e480-5a47-82ce-1a51f41a14f9",
-      "name": "Which character reference step?",
-      "position": [
-        3824,
-        -528
-      ],
-      "type": "n8n-nodes-base.switch",
-      "typeVersion": 3.2,
       "parameters": {
         "mode": "expression",
         "numberOutputs": 8,
         "output": "={{ ({\"video\": 0, \"sheetQuote\": 1, \"sheetSubmit\": 2, \"sheetPoll\": 3, \"sheetUpload\": 4, \"sheetConfirm\": 5, \"wait\": 6})[$json.kind] ?? 7 }}"
-      }
+      },
+      "id": "3dd6101a-e480-5a47-82ce-1a51f41a14f9",
+      "name": "Which character reference step?",
+      "position": [
+        3776,
+        -672
+      ],
+      "type": "n8n-nodes-base.switch",
+      "typeVersion": 3.2
     },
     {
-      "id": "5736605e-b8e3-512f-a598-3e1aff67209b",
-      "name": "Quote the GPT Image 2.6 character sheet",
-      "position": [
-        4112,
-        -1264
-      ],
-      "type": "@n8n/n8n-nodes-langchain.mcpClient",
-      "typeVersion": 1.1,
       "parameters": {
         "endpointUrl": "https://mcp.higgsfield.ai/mcp",
         "authentication": "mcpOAuth2Api",
@@ -2940,17 +2564,17 @@
         "options": {
           "timeout": 90000
         }
-      }
-    },
-    {
-      "id": "c5961956-8cb0-5e12-a5ad-975e7bdc71dc",
-      "name": "Record the character sheet quote",
+      },
+      "id": "5736605e-b8e3-512f-a598-3e1aff67209b",
+      "name": "Quote the GPT Image 2.6 character sheet",
       "position": [
-        4416,
+        4112,
         -1264
       ],
-      "type": "n8n-nodes-base.httpRequest",
-      "typeVersion": 4.2,
+      "type": "@n8n/n8n-nodes-langchain.mcpClient",
+      "typeVersion": 1.1
+    },
+    {
       "parameters": {
         "method": "POST",
         "url": "http://host.docker.internal:5688/character/quoted",
@@ -2969,17 +2593,17 @@
         "options": {
           "timeout": 900000
         }
-      }
+      },
+      "id": "c5961956-8cb0-5e12-a5ad-975e7bdc71dc",
+      "name": "Record the character sheet quote",
+      "position": [
+        4416,
+        -1264
+      ],
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2
     },
     {
-      "id": "0e930ca1-c32a-5b33-a740-467bbf975de6",
-      "name": "Generate the GPT Image 2.6 character sheet",
-      "position": [
-        4112,
-        -1008
-      ],
-      "type": "@n8n/n8n-nodes-langchain.mcpClient",
-      "typeVersion": 1.1,
       "parameters": {
         "endpointUrl": "https://mcp.higgsfield.ai/mcp",
         "authentication": "mcpOAuth2Api",
@@ -2993,17 +2617,17 @@
         "options": {
           "timeout": 90000
         }
-      }
-    },
-    {
-      "id": "3460bcb4-2bae-5e32-8094-42b4770bbeb9",
-      "name": "Save the character sheet job",
+      },
+      "id": "0e930ca1-c32a-5b33-a740-467bbf975de6",
+      "name": "Generate the GPT Image 2.6 character sheet",
       "position": [
-        4416,
+        4112,
         -1008
       ],
-      "type": "n8n-nodes-base.httpRequest",
-      "typeVersion": 4.2,
+      "type": "@n8n/n8n-nodes-langchain.mcpClient",
+      "typeVersion": 1.1
+    },
+    {
       "parameters": {
         "method": "POST",
         "url": "http://host.docker.internal:5688/character/submitted",
@@ -3022,17 +2646,17 @@
         "options": {
           "timeout": 900000
         }
-      }
+      },
+      "id": "3460bcb4-2bae-5e32-8094-42b4770bbeb9",
+      "name": "Save the character sheet job",
+      "position": [
+        4416,
+        -1008
+      ],
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2
     },
     {
-      "id": "dcdcd231-f526-5efb-af54-64341aaccaea",
-      "name": "Check the character sheet job",
-      "position": [
-        4112,
-        -752
-      ],
-      "type": "@n8n/n8n-nodes-langchain.mcpClient",
-      "typeVersion": 1.1,
       "parameters": {
         "endpointUrl": "https://mcp.higgsfield.ai/mcp",
         "authentication": "mcpOAuth2Api",
@@ -3046,17 +2670,17 @@
         "options": {
           "timeout": 90000
         }
-      }
-    },
-    {
-      "id": "24c59926-7f4c-5430-927d-6a7999df0794",
-      "name": "Prepare the portrait reference from the sheet",
+      },
+      "id": "dcdcd231-f526-5efb-af54-64341aaccaea",
+      "name": "Check the character sheet job",
       "position": [
-        4416,
+        4112,
         -752
       ],
-      "type": "n8n-nodes-base.httpRequest",
-      "typeVersion": 4.2,
+      "type": "@n8n/n8n-nodes-langchain.mcpClient",
+      "typeVersion": 1.1
+    },
+    {
       "parameters": {
         "method": "POST",
         "url": "http://host.docker.internal:5688/character/polled",
@@ -3075,17 +2699,17 @@
         "options": {
           "timeout": 900000
         }
-      }
+      },
+      "id": "24c59926-7f4c-5430-927d-6a7999df0794",
+      "name": "Prepare the portrait reference from the sheet",
+      "position": [
+        4416,
+        -752
+      ],
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2
     },
     {
-      "id": "e40b7c69-3d87-5f24-9aa1-57939239992b",
-      "name": "Request a portrait upload URL",
-      "position": [
-        4112,
-        -496
-      ],
-      "type": "@n8n/n8n-nodes-langchain.mcpClient",
-      "typeVersion": 1.1,
       "parameters": {
         "endpointUrl": "https://mcp.higgsfield.ai/mcp",
         "authentication": "mcpOAuth2Api",
@@ -3099,17 +2723,17 @@
         "options": {
           "timeout": 90000
         }
-      }
-    },
-    {
-      "id": "c6346805-b302-5f58-848a-37f2f3759511",
-      "name": "Upload the portrait reference",
+      },
+      "id": "e40b7c69-3d87-5f24-9aa1-57939239992b",
+      "name": "Request a portrait upload URL",
       "position": [
-        4416,
+        4112,
         -496
       ],
-      "type": "n8n-nodes-base.httpRequest",
-      "typeVersion": 4.2,
+      "type": "@n8n/n8n-nodes-langchain.mcpClient",
+      "typeVersion": 1.1
+    },
+    {
       "parameters": {
         "method": "POST",
         "url": "http://host.docker.internal:5688/character/uploaded",
@@ -3128,17 +2752,17 @@
         "options": {
           "timeout": 900000
         }
-      }
+      },
+      "id": "c6346805-b302-5f58-848a-37f2f3759511",
+      "name": "Upload the portrait reference",
+      "position": [
+        4416,
+        -496
+      ],
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2
     },
     {
-      "id": "bf736619-75d5-581d-84f2-71f5218e831d",
-      "name": "Confirm the portrait with Higgsfield",
-      "position": [
-        4112,
-        -240
-      ],
-      "type": "@n8n/n8n-nodes-langchain.mcpClient",
-      "typeVersion": 1.1,
       "parameters": {
         "endpointUrl": "https://mcp.higgsfield.ai/mcp",
         "authentication": "mcpOAuth2Api",
@@ -3152,17 +2776,17 @@
         "options": {
           "timeout": 90000
         }
-      }
-    },
-    {
-      "id": "d90bee1f-d112-59b2-a391-8d14bbd18be4",
-      "name": "Save the confirmed portrait reference",
+      },
+      "id": "bf736619-75d5-581d-84f2-71f5218e831d",
+      "name": "Confirm the portrait with Higgsfield",
       "position": [
-        4416,
+        4112,
         -240
       ],
-      "type": "n8n-nodes-base.httpRequest",
-      "typeVersion": 4.2,
+      "type": "@n8n/n8n-nodes-langchain.mcpClient",
+      "typeVersion": 1.1
+    },
+    {
       "parameters": {
         "method": "POST",
         "url": "http://host.docker.internal:5688/character/confirmed",
@@ -3181,9 +2805,20 @@
         "options": {
           "timeout": 900000
         }
-      }
+      },
+      "id": "d90bee1f-d112-59b2-a391-8d14bbd18be4",
+      "name": "Save the confirmed portrait reference",
+      "position": [
+        4416,
+        -240
+      ],
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2
     },
     {
+      "parameters": {
+        "errorMessage": "={{ 'Unexpected Studio character reference step: ' + String($json.kind) }}"
+      },
       "id": "116ecf3e-fa25-5b35-9df9-f9097b5d8ac3",
       "name": "Unexpected character reference step",
       "position": [
@@ -3191,10 +2826,7 @@
         240
       ],
       "type": "n8n-nodes-base.stopAndError",
-      "typeVersion": 1,
-      "parameters": {
-        "errorMessage": "={{ 'Unexpected Studio character reference step: ' + String($json.kind) }}"
-      }
+      "typeVersion": 1
     }
   ],
   "connections": {
@@ -3271,7 +2903,7 @@
       "main": [
         [
           {
-            "node": "Select saved scripts to sync",
+            "node": "Write one batch at a time",
             "type": "main",
             "index": 0
           }
@@ -4095,7 +3727,7 @@
         ],
         [
           {
-            "node": "Read the script sync Google account",
+            "node": "Claim one production task",
             "type": "main",
             "index": 0
           }
@@ -4127,6 +3759,17 @@
         ]
       ]
     },
+    "Analyze the app campaign PDF": {
+      "main": [
+        [
+          {
+            "node": "Write and save a script batch",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
     "Quote the portrait generation": {
       "main": [
         [
@@ -4143,35 +3786,6 @@
         [
           {
             "node": "Higgsfield · Gemini Omni Flash 1.2",
-            "type": "main",
-            "index": 0
-          }
-        ]
-      ]
-    },
-    "Confirm Drive delivery and save the link": {
-      "main": [
-        [
-          {
-            "node": "Are all formats delivered?",
-            "type": "main",
-            "index": 0
-          }
-        ]
-      ]
-    },
-    "Are all formats delivered?": {
-      "main": [
-        [
-          {
-            "node": "Prepare the video cost row",
-            "type": "main",
-            "index": 0
-          }
-        ],
-        [
-          {
-            "node": "Continue the app test?",
             "type": "main",
             "index": 0
           }
@@ -4227,181 +3841,6 @@
         [
           {
             "node": "Verify the app cost entry",
-            "type": "main",
-            "index": 0
-          }
-        ]
-      ]
-    },
-    "Read the script sync Google account": {
-      "main": [
-        [
-          {
-            "node": "Verify script sync account",
-            "type": "main",
-            "index": 0
-          }
-        ]
-      ]
-    },
-    "Verify script sync account": {
-      "main": [
-        [
-          {
-            "node": "Select saved scripts to sync",
-            "type": "main",
-            "index": 0
-          }
-        ]
-      ]
-    },
-    "Select saved scripts to sync": {
-      "main": [
-        [
-          {
-            "node": "Are there saved scripts?",
-            "type": "main",
-            "index": 0
-          }
-        ]
-      ]
-    },
-    "Are there saved scripts?": {
-      "main": [
-        [
-          {
-            "node": "Read script sync layout",
-            "type": "main",
-            "index": 0
-          }
-        ],
-        [
-          {
-            "node": "Resume the writing loop?",
-            "type": "main",
-            "index": 0
-          }
-        ]
-      ]
-    },
-    "Read script sync layout": {
-      "main": [
-        [
-          {
-            "node": "Find existing script ranges",
-            "type": "main",
-            "index": 0
-          }
-        ]
-      ]
-    },
-    "Find existing script ranges": {
-      "main": [
-        [
-          {
-            "node": "Read existing script rows",
-            "type": "main",
-            "index": 0
-          }
-        ]
-      ]
-    },
-    "Read existing script rows": {
-      "main": [
-        [
-          {
-            "node": "Match scripts by ID",
-            "type": "main",
-            "index": 0
-          }
-        ]
-      ]
-    },
-    "Match scripts by ID": {
-      "main": [
-        [
-          {
-            "node": "Do saved script rows need updating?",
-            "type": "main",
-            "index": 0
-          }
-        ]
-      ]
-    },
-    "Do saved script rows need updating?": {
-      "main": [
-        [
-          {
-            "node": "Update the app script rows",
-            "type": "main",
-            "index": 0
-          }
-        ],
-        [
-          {
-            "node": "Read synced script rows",
-            "type": "main",
-            "index": 0
-          }
-        ]
-      ]
-    },
-    "Update the app script rows": {
-      "main": [
-        [
-          {
-            "node": "Read synced script rows",
-            "type": "main",
-            "index": 0
-          }
-        ]
-      ]
-    },
-    "Read synced script rows": {
-      "main": [
-        [
-          {
-            "node": "Verify saved script contents",
-            "type": "main",
-            "index": 0
-          }
-        ]
-      ]
-    },
-    "Verify saved script contents": {
-      "main": [
-        [
-          {
-            "node": "Resume the writing loop?",
-            "type": "main",
-            "index": 0
-          }
-        ]
-      ]
-    },
-    "Resume the writing loop?": {
-      "main": [
-        [
-          {
-            "node": "Write one batch at a time",
-            "type": "main",
-            "index": 0
-          }
-        ],
-        [
-          {
-            "node": "Scripts are up to date",
-            "type": "main",
-            "index": 0
-          }
-        ]
-      ]
-    },
-    "Analyze the app campaign PDF": {
-      "main": [
-        [
-          {
-            "node": "Write and save a script batch",
             "type": "main",
             "index": 0
           }
@@ -4497,6 +3936,17 @@
       ]
     },
     "Verify the app cost entry": {
+      "main": [
+        [
+          {
+            "node": "Continue the app test?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Confirm Drive delivery and save the link": {
       "main": [
         [
           {
